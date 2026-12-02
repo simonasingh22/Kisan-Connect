@@ -1,0 +1,69 @@
+{% extends 'base.html' %}
+{% block title %}Manage Complaints — Admin Center{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>🛠️ Complaint Resolution Desk</h1>
+    <p>Review tickets submitted by Farmers and Buyers, track progress, and record resolution notes</p>
+  </div>
+  <form method="get">
+    <select name="status" class="kc-input" style="width:auto;" onchange="this.form.submit()">
+      <option value="">All Statuses</option>
+      {% for val, label in status_choices %}
+        <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+{% include 'marketplace/_admin_tabs.html' %}
+
+<div class="kc-card">
+  {% if complaints %}
+    <div style="display:grid; gap:1rem;">
+      {% for comp in complaints %}
+        <div class="kc-card" style="background:var(--bg); padding:1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.4rem;">
+            <div>
+              <strong>#{{ comp.id }} {{ comp.subject }}</strong>
+              <span class="kc-badge kc-badge-muted">{{ comp.category }}</span>
+              <span class="kc-badge {% if comp.priority == 'high' %}kc-badge-danger{% elif comp.priority == 'medium' %}kc-badge-warning{% else %}kc-badge-info{% endif %}">
+                {{ comp.get_priority_display }} Priority
+              </span>
+            </div>
+            <span class="kc-badge status-{{ comp.status }}">{{ comp.get_status_display }}</span>
+          </div>
+          <div class="kc-muted" style="font-size:0.82rem; margin-bottom:0.5rem;">
+            Submitted by <strong>{{ comp.submitted_by.display_name }}</strong> ({{ comp.submitted_by.get_role_display }})
+            {% if comp.related_order %}• Order: <a href="{% url 'marketplace:order_detail' comp.related_order.pk %}">{{ comp.related_order.order_number }}</a>{% endif %}
+            • {{ comp.created_at|date:"d M Y, h:i A" }}
+          </div>
+          <p style="margin:0 0 0.85rem; font-size:0.9rem;">{{ comp.description }}</p>
+
+          <form method="post" action="{% url 'marketplace:admin_complaint_resolve' comp.pk %}" class="kc-grid kc-grid-3" style="align-items:end; gap:0.75rem;">
+            {% csrf_token %}
+            <div>
+              <label class="kc-label">Update Status</label>
+              <select name="status" class="kc-input">
+                {% for val, label in status_choices %}
+                  <option value="{{ val }}" {% if comp.status == val %}selected{% endif %}>{{ label }}</option>
+                {% endfor %}
+              </select>
+            </div>
+            <div>
+              <label class="kc-label">Admin Resolution Notes</label>
+              <input type="text" name="admin_notes" value="{{ comp.admin_notes }}" class="kc-input" placeholder="Action taken / reply...">
+            </div>
+            <div>
+              <button type="submit" class="kc-btn kc-btn-primary">Update Ticket</button>
+            </div>
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="kc-muted" style="margin:0;">No complaints match the selected filter.</p>
+  {% endif %}
+</div>
+{% endblock %}

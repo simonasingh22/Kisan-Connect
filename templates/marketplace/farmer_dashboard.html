@@ -1,0 +1,276 @@
+{% extends 'base.html' %}
+{% block title %}Farmer Dashboard — Kisan Connect{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>👨‍🌾 Farmer Dashboard — {{ user.organization_name|default:user.display_name }}</h1>
+    <p>Manage crop listings, process buyer orders (Pending → Accepted → Confirmed → Processing), and reply to inquiries</p>
+  </div>
+  <a href="{% url 'marketplace:listing_create' %}" class="kc-btn kc-btn-primary">+ Add Produce Listing</a>
+</div>
+
+<section class="kc-grid kc-grid-4" style="margin-bottom:1.5rem;">
+  <div class="kc-stat-card">
+    <span class="kc-stat-label">Active Listings</span>
+    <span class="kc-stat-value">{{ stats.active_listings }} <small class="kc-muted" style="font-size:0.9rem;">/ {{ stats.total_listings }}</small></span>
+    <span class="kc-stat-sub">Live in marketplace</span>
+  </div>
+  <div class="kc-stat-card">
+    <span class="kc-stat-label">Pending Approval</span>
+    <span class="kc-stat-value" style="color:var(--warning);">{{ stats.pending_orders }}</span>
+    <span class="kc-stat-sub">Needs your acceptance</span>
+  </div>
+  <div class="kc-stat-card">
+    <span class="kc-stat-label">Active Order Pipeline</span>
+    <span class="kc-stat-value" style="color:var(--info);">{{ stats.active_pipeline }}</span>
+    <span class="kc-stat-sub">Pending to Processing</span>
+  </div>
+  <div class="kc-stat-card">
+    <span class="kc-stat-label">Total Order Value</span>
+    <span class="kc-stat-value" style="color:var(--primary);">₹{{ stats.revenue|floatformat:0 }}</span>
+    <span class="kc-stat-sub">{{ stats.open_inquiries }} open inquir{{ stats.open_inquiries|pluralize:"y,ies" }}</span>
+  </div>
+</section>
+
+<!-- Incoming Orders Pipeline -->
+<section class="kc-card" style="margin-bottom:1.5rem;">
+  <div class="kc-card-header">
+    <div>
+      <h2 class="kc-card-title">Incoming Buyer Orders ({{ all_orders_count }})</h2>
+      <div class="kc-muted" style="font-size:0.84rem;">Advance orders step-by-step: Pending → Accepted → Confirmed → Processing → Completed</div>
+    </div>
+    <form method="get" style="display:flex; gap:0.5rem; align-items:center;">
+      <select name="order_status" class="kc-input" style="width:auto; padding:0.4rem 0.7rem;" onchange="this.form.submit()">
+        <option value="">All Statuses</option>
+        {% for val, label in status_choices %}
+          <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+
+  {% if orders %}
+    <div class="kc-table-wrap">
+      <table class="kc-table">
+        <thead>
+          <tr>
+            <th>Order #</th>
+            <th>Produce &amp; Qty</th>
+            <th>Buyer</th>
+            <th>Total</th>
+            <th>Status</th>
+            <th>Advance Workflow</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for order in orders %}
+            <tr>
+              <td>
+                <a href="{% url 'marketplace:order_detail' order.pk %}" style="font-weight:700;">{{ order.order_number }}</a>
+                <div class="kc-muted" style="font-size:0.78rem;">{{ order.created_at|date:"d M, h:i A" }}</div>
+              </td>
+              <td>
+                <strong>{{ order.listing.title }}</strong>
+                <div class="kc-muted" style="font-size:0.82rem;">{{ order.quantity }} {{ order.listing.unit }}</div>
+              </td>
+              <td>
+                <div>{{ order.buyer.display_name }}</div>
+                <div class="kc-muted" style="font-size:0.78rem;">{{ order.buyer.location }}</div>
+              </td>
+              <td><strong>₹{{ order.total_amount }}</strong></td>
+              <td><span class="kc-badge status-{{ order.status }}">{{ order.get_status_display }}</span></td>
+              <td>
+                <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                  {% if order.status == 'pending' %}
+                    <form method="post" action="{% url 'marketplace:farmer_order_status_update' order.pk %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="status" value="accepted">
+                      <button type="submit" class="kc-btn kc-btn-info kc-btn-sm">Accept Order</button>
+                    </form>
+                    <form method="post" action="{% url 'marketplace:farmer_order_status_update' order.pk %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="status" value="cancelled">
+                      <button type="submit" class="kc-btn kc-btn-danger kc-btn-sm">Reject</button>
+                    </form>
+                  {% elif order.status == 'accepted' %}
+                    <form method="post" action="{% url 'marketplace:farmer_order_status_update' order.pk %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="status" value="confirmed">
+                      <button type="submit" class="kc-btn kc-btn-purple kc-btn-sm">Confirm Dispatch</button>
+                    </form>
+                  {% elif order.status == 'confirmed' %}
+                    <form method="post" action="{% url 'marketplace:farmer_order_status_update' order.pk %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="status" value="processing">
+                      <button type="submit" class="kc-btn kc-btn-accent kc-btn-sm">Start Processing</button>
+                    </form>
+                  {% elif order.status == 'processing' %}
+                    <form method="post" action="{% url 'marketplace:farmer_order_status_update' order.pk %}">
+                      {% csrf_token %}
+                      <input type="hidden" name="status" value="completed">
+                      <button type="submit" class="kc-btn kc-btn-primary kc-btn-sm">Mark Completed</button>
+                    </form>
+                  {% else %}
+                    <a href="{% url 'marketplace:order_detail' order.pk %}" class="kc-btn kc-btn-outline kc-btn-sm">View Timeline</a>
+                  {% endif %}
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="kc-muted" style="margin:0;">No orders in this filter yet.</p>
+  {% endif %}
+</section>
+
+<!-- Produce Listings -->
+<section class="kc-card" style="margin-bottom:1.5rem;">
+  <div class="kc-card-header">
+    <h2 class="kc-card-title">My Produce Listings ({{ listings|length }})</h2>
+    <a href="{% url 'marketplace:listing_create' %}" class="kc-btn kc-btn-outline kc-btn-sm">+ New Listing</a>
+  </div>
+
+  {% if listings %}
+    <div class="kc-table-wrap">
+      <table class="kc-table">
+        <thead>
+          <tr>
+            <th>Produce</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th>Status</th>
+            <th>Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for item in listings %}
+            <tr>
+              <td>
+                <a href="{% url 'marketplace:listing_detail' item.pk %}" style="font-weight:700;">{{ item.title }}</a>
+                <div class="kc-muted" style="font-size:0.78rem;">{{ item.quality_grade }}</div>
+              </td>
+              <td>{{ item.category.icon }} {{ item.category.name }}</td>
+              <td>₹{{ item.price_per_unit }} / {{ item.unit }}</td>
+              <td>{{ item.available_quantity }} {{ item.unit }}</td>
+              <td>
+                <span class="kc-badge status-{{ item.status }}">{{ item.get_status_display }}</span>
+                {% if not item.is_approved and item.status != 'flagged' %}
+                  <span class="kc-badge kc-badge-warning">⏳ Pending Admin Approval</span>
+                {% elif item.is_approved and item.status != 'flagged' %}
+                  <span class="kc-badge kc-badge-success">✓ Approved</span>
+                {% endif %}
+              </td>
+              <td>
+                <div style="display:flex; gap:0.4rem;">
+                  <a href="{% url 'marketplace:listing_edit' item.pk %}" class="kc-btn kc-btn-outline kc-btn-sm">Edit</a>
+                  <form method="post" action="{% url 'marketplace:listing_delete' item.pk %}" onsubmit="return confirm('Delete or pause this listing?');">
+                    {% csrf_token %}
+                    <button type="submit" class="kc-btn kc-btn-danger kc-btn-sm">Remove</button>
+                  </form>
+                </div>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% else %}
+    <p class="kc-muted">You haven't listed any crops yet. Click "+ Add Produce Listing" to start selling.</p>
+  {% endif %}
+</section>
+
+<!-- Inquiries & Complaints -->
+<div class="kc-grid kc-grid-2">
+  <section class="kc-card">
+    <div class="kc-card-header">
+      <h2 class="kc-card-title">Buyer Inquiries ({{ inquiries|length }})</h2>
+    </div>
+    {% if inquiries %}
+      <div style="display:grid; gap:0.9rem;">
+        {% for inq in inquiries %}
+          <div class="kc-card" style="background:var(--bg); padding:0.95rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem; margin-bottom:0.35rem;">
+              <strong>{{ inq.subject }}</strong>
+              <span class="kc-badge status-{{ inq.status }}">{{ inq.get_status_display }}</span>
+            </div>
+            <div class="kc-muted" style="font-size:0.8rem; margin-bottom:0.4rem;">
+              From <strong>{{ inq.buyer.display_name }}</strong> {% if inq.listing %}on {{ inq.listing.title }}{% endif %}
+            </div>
+            <p style="margin:0 0 0.65rem; font-size:0.88rem;">{{ inq.message }}</p>
+            {% if inq.farmer_reply %}
+              <div style="padding:0.6rem; border-radius:8px; background:var(--primary-soft); font-size:0.85rem;">
+                <strong>Your Reply:</strong> {{ inq.farmer_reply }}
+              </div>
+            {% else %}
+              <form method="post" action="{% url 'marketplace:farmer_inquiry_reply' inq.pk %}">
+                {% csrf_token %}
+                <div class="kc-form-group" style="margin-bottom:0.5rem;">
+                  <textarea name="farmer_reply" rows="2" class="kc-input" placeholder="Write your reply..." required></textarea>
+                </div>
+                <button type="submit" class="kc-btn kc-btn-primary kc-btn-sm">Send Reply</button>
+              </form>
+            {% endif %}
+          </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      <p class="kc-muted" style="margin:0;">No buyer inquiries yet.</p>
+    {% endif %}
+  </section>
+
+  <section class="kc-card">
+    <div class="kc-card-header">
+      <h2 class="kc-card-title">Support &amp; Complaints</h2>
+    </div>
+    <form method="post" action="{% url 'marketplace:submit_complaint' %}" style="margin-bottom:1.1rem;">
+      {% csrf_token %}
+      <div class="kc-grid kc-grid-2">
+        <div class="kc-form-group">
+          <label class="kc-label">Category</label>
+          {{ complaint_form.category }}
+        </div>
+        <div class="kc-form-group">
+          <label class="kc-label">Priority</label>
+          {{ complaint_form.priority }}
+        </div>
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Related Order (Optional)</label>
+        {{ complaint_form.related_order }}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Subject *</label>
+        {{ complaint_form.subject }}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Description *</label>
+        {{ complaint_form.description }}
+      </div>
+      <button type="submit" class="kc-btn kc-btn-outline">Submit Complaint to Admin</button>
+    </form>
+
+    {% if complaints %}
+      <hr class="kc-divider">
+      <h4 style="margin:0 0 0.65rem;">Your Submitted Tickets</h4>
+      <div style="display:grid; gap:0.6rem;">
+        {% for comp in complaints %}
+          <div class="kc-feed-item">
+            <div>
+              <strong>#{{ comp.id }} {{ comp.subject }}</strong>
+              <div class="kc-muted" style="font-size:0.8rem;">{{ comp.category }} • {{ comp.created_at|date:"d M Y" }}</div>
+              {% if comp.admin_notes %}
+                <div style="font-size:0.82rem; color:var(--primary); margin-top:0.25rem;">Admin: {{ comp.admin_notes }}</div>
+              {% endif %}
+            </div>
+            <span class="kc-badge status-{{ comp.status }}">{{ comp.get_status_display }}</span>
+          </div>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

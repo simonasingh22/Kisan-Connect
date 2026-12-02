@@ -1,0 +1,159 @@
+{% extends 'base.html' %}
+{% block title %}Manage Users — Admin Center{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>👥 User Management</h1>
+    <p>Inspect, verify, activate, or suspend Farmers and Buyers</p>
+  </div>
+</div>
+
+{% include 'marketplace/_admin_tabs.html' %}
+
+<section class="kc-grid kc-grid-4" style="margin-bottom:1.25rem;">
+  <a href="{% url 'marketplace:admin_users' %}" class="kc-stat-card" style="text-decoration:none; color:inherit;">
+    <span class="kc-stat-label">Total Users</span>
+    <span class="kc-stat-value">{{ role_counts.total }}</span>
+    <span class="kc-stat-sub">Click to view all accounts</span>
+  </a>
+  <a href="{% url 'marketplace:admin_users' %}?role=admin" class="kc-stat-card" style="text-decoration:none; color:inherit;">
+    <span class="kc-stat-label">Admins</span>
+    <span class="kc-stat-value" style="color:var(--purple);">{{ role_counts.admins }}</span>
+    <span class="kc-stat-sub">Click to filter Admins</span>
+  </a>
+  <a href="{% url 'marketplace:admin_users' %}?role=farmer" class="kc-stat-card" style="text-decoration:none; color:inherit;">
+    <span class="kc-stat-label">Sellers (Farmers)</span>
+    <span class="kc-stat-value" style="color:var(--primary);">{{ role_counts.farmers }}</span>
+    <span class="kc-stat-sub">Click to filter Farmers</span>
+  </a>
+  <a href="{% url 'marketplace:admin_users' %}?role=buyer" class="kc-stat-card" style="text-decoration:none; color:inherit;">
+    <span class="kc-stat-label">Buyers</span>
+    <span class="kc-stat-value" style="color:var(--info);">{{ role_counts.buyers }}</span>
+    <span class="kc-stat-sub">Click to filter Buyers</span>
+  </a>
+</section>
+
+<div class="kc-card" style="margin-bottom:1.25rem; background:var(--bg-subtle);">
+  <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
+    <div>
+      <strong style="font-size:0.95rem;">🔐 Password Security &amp; Seeded Demo Credentials</strong>
+      <p class="kc-muted" style="margin:0.25rem 0 0.5rem; font-size:0.84rem;">
+        Django stores passwords as one-way PBKDF2 hashes in SQLite (plain-text passwords cannot be viewed after signup).
+        If you forget a test user's password, use <strong>Set Password</strong> in the table below.
+      </p>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; font-size:0.82rem;">
+        <span class="kc-badge kc-badge-purple">Admin: admin / admin123</span>
+        <span class="kc-badge kc-badge-success">Seller 1: farmer_rajesh / kisan123</span>
+        <span class="kc-badge kc-badge-success">Seller 2: farmer_anita / kisan123</span>
+        <span class="kc-badge kc-badge-info">Buyer 1: buyer_freshmart / buyer123</span>
+        <span class="kc-badge kc-badge-info">Buyer 2: buyer_arjun / buyer123</span>
+      </div>
+    </div>
+    <a href="/django-admin/accounts/user/" target="_blank" class="kc-btn kc-btn-outline kc-btn-sm">Open Django User DB ↗</a>
+  </div>
+</div>
+
+<div class="kc-card" style="margin-bottom:1.25rem;">
+  <form method="get" class="kc-grid kc-grid-3" style="align-items:end; gap:0.85rem;">
+    <div>
+      <label class="kc-label">Search Users</label>
+      <input type="text" name="q" value="{{ search }}" class="kc-input" placeholder="Name, username, email, city...">
+    </div>
+    <div>
+      <label class="kc-label">Filter by Role</label>
+      <select name="role" class="kc-input">
+        <option value="">All Roles</option>
+        {% for val, label in role_choices %}
+          <option value="{{ val }}" {% if role_filter == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+      <button type="submit" class="kc-btn kc-btn-primary">Apply Filter</button>
+      <a href="{% url 'marketplace:admin_users' %}" class="kc-btn kc-btn-outline">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="kc-card">
+  <div class="kc-table-wrap">
+    <table class="kc-table">
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Role</th>
+          <th>Organization / Location</th>
+          <th>Activity</th>
+          <th>Status</th>
+          <th>Admin Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+          <tr>
+            <td>
+              <strong>{{ u.display_name }}</strong> <span class="kc-muted">@{{ u.username }}</span>
+              <div class="kc-muted" style="font-size:0.8rem;">{{ u.email }} • {{ u.phone|default:"No phone" }}</div>
+            </td>
+            <td><span class="kc-badge kc-badge-primary">{{ u.get_role_display }}</span></td>
+            <td>
+              <div>{{ u.organization_name|default:"—" }}</div>
+              <div class="kc-muted" style="font-size:0.8rem;">{{ u.location }}{% if u.state %}, {{ u.state }}{% endif %}</div>
+            </td>
+            <td style="font-size:0.82rem;">
+              {% if u.role == 'farmer' %}
+                {{ u.listings_count }} listings • {{ u.farmer_orders_count }} orders
+              {% elif u.role == 'buyer' %}
+                {{ u.buyer_orders_count }} orders placed
+              {% else %}
+                Platform Admin
+              {% endif %}
+            </td>
+            <td>
+              {% if u.is_active %}
+                <span class="kc-badge kc-badge-success">Active</span>
+              {% else %}
+                <span class="kc-badge kc-badge-danger">Suspended</span>
+              {% endif %}
+              {% if u.is_verified %}
+                <span class="kc-badge kc-badge-info">Verified</span>
+              {% else %}
+                <span class="kc-badge kc-badge-warning">Unverified</span>
+              {% endif %}
+            </td>
+            <td>
+              <div style="display:flex; gap:0.4rem; flex-wrap:wrap;">
+                <form method="post" action="{% url 'marketplace:admin_user_toggle' u.pk %}">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="toggle_verify">
+                  <button type="submit" class="kc-btn kc-btn-outline kc-btn-sm">
+                    {% if u.is_verified %}Unverify{% else %}Verify{% endif %}
+                  </button>
+                </form>
+                {% if u != request.user %}
+                  <form method="post" action="{% url 'marketplace:admin_user_toggle' u.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="toggle_active">
+                    <button type="submit" class="kc-btn {% if u.is_active %}kc-btn-danger{% else %}kc-btn-primary{% endif %} kc-btn-sm">
+                      {% if u.is_active %}Suspend{% else %}Activate{% endif %}
+                    </button>
+                  </form>
+                {% endif %}
+                <form method="post" action="{% url 'marketplace:admin_user_toggle' u.pk %}" style="display:flex; gap:0.3rem; align-items:center;">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="set_password">
+                  <input type="text" name="new_password" class="kc-input" placeholder="New pass..." minlength="6" required style="width:115px; padding:0.32rem 0.55rem; font-size:0.8rem;">
+                  <button type="submit" class="kc-btn kc-btn-outline kc-btn-sm">Set Pass</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="kc-muted">No users found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% block title %}Marketplace — Kisan Connect{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>Farm Produce Marketplace</h1>
+    <p>Browse verified listings directly from farmers across India</p>
+  </div>
+  {% if user.is_authenticated and user.is_farmer %}
+    <a href="{% url 'marketplace:listing_create' %}" class="kc-btn kc-btn-primary">+ Add New Produce</a>
+  {% endif %}
+</div>
+
+<div class="kc-card" style="margin-bottom:1.4rem;">
+  <form method="get" class="kc-grid kc-grid-4" style="align-items:end; gap:0.85rem;">
+    <div>
+      <label class="kc-label">Search Produce or Location</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="kc-input" placeholder="Wheat, Onion, Nashik...">
+    </div>
+    <div>
+      <label class="kc-label">Category</label>
+      <select name="category" class="kc-input">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat.slug }}" {% if filters.category == cat.slug %}selected{% endif %}>{{ cat.icon }} {{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="kc-label">Quality Grade</label>
+      <select name="grade" class="kc-input">
+        <option value="">All Grades</option>
+        {% for val, label in grades %}
+          <option value="{{ val }}" {% if filters.grade == val %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+      <div style="flex:1;">
+        <label class="kc-label">Sort By</label>
+        <select name="sort" class="kc-input">
+          <option value="newest" {% if filters.sort == 'newest' %}selected{% endif %}>Newest</option>
+          <option value="price_asc" {% if filters.sort == 'price_asc' %}selected{% endif %}>Price: Low → High</option>
+          <option value="price_desc" {% if filters.sort == 'price_desc' %}selected{% endif %}>Price: High → Low</option>
+        </select>
+      </div>
+      <button type="submit" class="kc-btn kc-btn-primary" style="height:42px;">Filter</button>
+    </div>
+  </form>
+</div>
+
+{% if listings %}
+  <div class="kc-grid kc-grid-3">
+    {% for item in listings %}
+      <article class="kc-listing-card">
+        <div class="kc-listing-media">
+          {% if item.image %}
+            <img src="{{ item.image.url }}" alt="{{ item.title }}">
+          {% else %}
+            <div class="kc-listing-fallback">{{ item.category.icon }}</div>
+          {% endif %}
+          <span class="kc-listing-grade">{{ item.quality_grade }}</span>
+        </div>
+        <div class="kc-listing-body">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="kc-badge kc-badge-primary">{{ item.category.icon }} {{ item.category.name }}</span>
+            <span class="kc-listing-meta">{{ item.available_quantity }} {{ item.unit }} avail.</span>
+          </div>
+          <h3 style="margin:0.15rem 0; font-size:1.05rem;">{{ item.title }}</h3>
+          <p class="kc-muted" style="margin:0; font-size:0.85rem;">{{ item.description|truncatewords:16 }}</p>
+          <div class="kc-listing-meta">📍 {{ item.location|default:"India" }} • 👨‍🌾 {{ item.farmer.organization_name|default:item.farmer.display_name }}</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:auto; padding-top:0.65rem; border-top:1px solid var(--border);">
+            <span class="kc-listing-price">₹{{ item.price_per_unit }} <small style="font-size:0.75rem; font-weight:600; color:var(--text-muted);">/ {{ item.unit }}</small></span>
+            <a href="{% url 'marketplace:listing_detail' item.pk %}" class="kc-btn kc-btn-primary kc-btn-sm">View &amp; Order</a>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+{% else %}
+  <div class="kc-card" style="text-align:center; padding:3rem 1.5rem;">
+    <div style="font-size:2.5rem; margin-bottom:0.5rem;">🌾</div>
+    <h3 style="margin:0 0 0.4rem;">No produce matches those filters</h3>
+    <p class="kc-muted" style="margin:0 0 1rem;">Try clearing your search or choosing another category.</p>
+    <a href="{% url 'marketplace:marketplace_list' %}" class="kc-btn kc-btn-outline">Reset Filters</a>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,120 @@
+{% extends 'base.html' %}
+{% block title %}Register — Kisan Connect{% endblock %}
+
+{% block content %}
+<div class="kc-card" style="max-width:760px; margin:1rem auto;">
+  <h1 style="margin:0 0 0.35rem; font-size:1.6rem;">Create Your Kisan Connect Account</h1>
+  <p class="kc-muted" style="margin:0 0 1.4rem; font-size:0.92rem;">
+    Choose whether you are registering as a <strong>Buyer</strong>, <strong>Farmer (Seller)</strong>, or <strong>Admin</strong>. Your account syncs immediately with the platform.
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <div class="kc-alert kc-alert-danger" style="margin-bottom:1rem;">{{ form.non_field_errors.0 }}</div>
+    {% endif %}
+
+    <div class="kc-form-group">
+      <label class="kc-label">Register As (Select Role) *</label>
+      <div class="kc-role-grid">
+        <label class="kc-role-card">
+          <input type="radio" name="role" value="buyer" {% if form.role.value == 'buyer' or not form.role.value %}checked{% endif %}>
+          <span class="kc-role-card-body">
+            <span class="kc-role-icon">🛒</span>
+            <strong>Buyer</strong>
+            <small class="kc-muted">Browse, inquire &amp; order produce</small>
+          </span>
+        </label>
+        <label class="kc-role-card">
+          <input type="radio" name="role" value="farmer" {% if form.role.value == 'farmer' %}checked{% endif %}>
+          <span class="kc-role-card-body">
+            <span class="kc-role-icon">👨‍🌾</span>
+            <strong>Farmer (Seller)</strong>
+            <small class="kc-muted">List crops &amp; manage orders</small>
+          </span>
+        </label>
+        <label class="kc-role-card">
+          <input type="radio" name="role" value="admin" {% if form.role.value == 'admin' %}checked{% endif %}>
+          <span class="kc-role-card-body">
+            <span class="kc-role-icon">🛡️</span>
+            <strong>Admin</strong>
+            <small class="kc-muted">Approve listings &amp; view analytics</small>
+          </span>
+        </label>
+      </div>
+      {% if form.role.errors %}<div class="kc-error">{{ form.role.errors.0 }}</div>{% endif %}
+    </div>
+
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.first_name.id_for_label }}">First Name *</label>
+        {{ form.first_name }}
+        {% if form.first_name.errors %}<div class="kc-error">{{ form.first_name.errors.0 }}</div>{% endif %}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.last_name.id_for_label }}">Last Name</label>
+        {{ form.last_name }}
+        {% if form.last_name.errors %}<div class="kc-error">{{ form.last_name.errors.0 }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.username.id_for_label }}">Username *</label>
+        {{ form.username }}
+        {% if form.username.errors %}<div class="kc-error">{{ form.username.errors.0 }}</div>{% endif %}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.email.id_for_label }}">Email Address *</label>
+        {{ form.email }}
+        {% if form.email.errors %}<div class="kc-error">{{ form.email.errors.0 }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.phone.id_for_label }}">Phone Number *</label>
+        {{ form.phone }}
+        {% if form.phone.errors %}<div class="kc-error">{{ form.phone.errors.0 }}</div>{% endif %}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.organization_name.id_for_label }}">Farm / Business Name</label>
+        {{ form.organization_name }}
+        {% if form.organization_name.errors %}<div class="kc-error">{{ form.organization_name.errors.0 }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.location.id_for_label }}">City / District *</label>
+        {{ form.location }}
+        {% if form.location.errors %}<div class="kc-error">{{ form.location.errors.0 }}</div>{% endif %}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.state.id_for_label }}">State *</label>
+        {{ form.state }}
+        {% if form.state.errors %}<div class="kc-error">{{ form.state.errors.0 }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.password1.id_for_label }}">Password *</label>
+        {{ form.password1 }}
+        {% if form.password1.errors %}<div class="kc-error">{{ form.password1.errors.0 }}</div>{% endif %}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label" for="{{ form.password2.id_for_label }}">Confirm Password *</label>
+        {{ form.password2 }}
+        {% if form.password2.errors %}<div class="kc-error">{{ form.password2.errors.0 }}</div>{% endif %}
+      </div>
+    </div>
+
+    <button type="submit" class="kc-btn kc-btn-primary" style="width:100%;">Create Account &amp; Enter Dashboard →</button>
+  </form>
+
+  <p style="margin:1rem 0 0; text-align:center; font-size:0.9rem;" class="kc-muted">
+    Already registered? <a href="{% url 'accounts:login' %}" style="font-weight:700;">Sign In</a>
+  </p>
+</div>
+{% endblock %}

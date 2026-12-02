@@ -1,0 +1,62 @@
+{% extends 'base.html' %}
+{% block title %}My Profile — Kisan Connect{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>Account Profile</h1>
+    <p>Signed in as <strong>@{{ user.username }}</strong> • Role: <span class="kc-badge kc-badge-primary">{{ user.get_role_display }}</span></p>
+  </div>
+  <a href="{% url 'marketplace:dashboard_redirect' %}" class="kc-btn kc-btn-outline">← Back to Dashboard</a>
+</div>
+
+<div class="kc-card" style="max-width:720px;">
+  <form method="post">
+    {% csrf_token %}
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label">First Name</label>
+        {{ form.first_name }}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Last Name</label>
+        {{ form.last_name }}
+      </div>
+    </div>
+
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label">Email</label>
+        {{ form.email }}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Phone</label>
+        {{ form.phone }}
+      </div>
+    </div>
+
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label">City / District</label>
+        {{ form.location }}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">State</label>
+        {{ form.state }}
+      </div>
+    </div>
+
+    <div class="kc-form-group">
+      <label class="kc-label">Farm / Business Name</label>
+      {{ form.organization_name }}
+    </div>
+
+    <div class="kc-form-group">
+      <label class="kc-label">Bio / Details</label>
+      {{ form.bio }}
+    </div>
+
+    <button type="submit" class="kc-btn kc-btn-primary">Save Profile Changes</button>
+  </form>
+</div>
+{% endblock %}

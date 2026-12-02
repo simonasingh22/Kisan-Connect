@@ -1,0 +1,180 @@
+{% extends 'base.html' %}
+{% block title %}{{ listing.title }} — Kisan Connect{% endblock %}
+
+{% block content %}
+<div style="margin-bottom:1rem;">
+  <a href="{% url 'marketplace:marketplace_list' %}" class="kc-btn kc-btn-outline kc-btn-sm">← Back to Marketplace</a>
+</div>
+
+<div class="kc-grid kc-grid-sidebar" style="align-items:start;">
+  <div style="display:grid; gap:1.25rem;">
+    <div class="kc-card" style="padding:0; overflow:hidden;">
+      <div style="height:310px; background:var(--bg-subtle); position:relative;">
+        {% if listing.image %}
+          <img src="{{ listing.image.url }}" alt="{{ listing.title }}" style="width:100%; height:100%; object-fit:cover;">
+        {% else %}
+          <div class="kc-listing-fallback" style="font-size:4.5rem;">{{ listing.category.icon }}</div>
+        {% endif %}
+        <span class="kc-listing-grade">{{ listing.quality_grade }}</span>
+      </div>
+      <div style="padding:1.4rem;">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
+          <span class="kc-badge kc-badge-primary">{{ listing.category.icon }} {{ listing.category.name }}</span>
+          <span class="kc-badge status-{{ listing.status }}">{{ listing.get_status_display }}</span>
+        </div>
+        <h1 style="margin:0 0 0.5rem; font-size:1.65rem;">{{ listing.title }}</h1>
+        <div class="kc-listing-price" style="font-size:1.6rem; margin-bottom:0.9rem;">
+          ₹{{ listing.price_per_unit }} <span class="kc-muted" style="font-size:0.95rem; font-weight:600;">per {{ listing.unit }}</span>
+        </div>
+        <p style="margin:0 0 1.2rem;">{{ listing.description }}</p>
+
+        <div class="kc-grid kc-grid-3" style="gap:0.75rem;">
+          <div class="kc-card" style="padding:0.8rem; background:var(--bg);">
+            <div class="kc-stat-label">Available Stock</div>
+            <div style="font-weight:800; font-size:1.05rem;">{{ listing.available_quantity }} {{ listing.unit }}</div>
+          </div>
+          <div class="kc-card" style="padding:0.8rem; background:var(--bg);">
+            <div class="kc-stat-label">Min Order Qty</div>
+            <div style="font-weight:800; font-size:1.05rem;">{{ listing.min_order_quantity }} {{ listing.unit }}</div>
+          </div>
+          <div class="kc-card" style="padding:0.8rem; background:var(--bg);">
+            <div class="kc-stat-label">Harvest Date</div>
+            <div style="font-weight:800; font-size:1.05rem;">{{ listing.harvest_date|default:"Fresh Batch" }}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="kc-card">
+      <h3 class="kc-card-title" style="margin-bottom:0.75rem;">Farmer Information</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:1rem;">
+        <div>
+          <div style="font-weight:800; font-size:1.05rem;">
+            👨‍🌾 {{ listing.farmer.organization_name|default:listing.farmer.display_name }}
+            {% if listing.farmer.is_verified %}
+              <span class="kc-badge kc-badge-success">✓ Verified</span>
+            {% endif %}
+          </div>
+          <div class="kc-muted" style="font-size:0.88rem; margin-top:0.2rem;">
+            Grower: {{ listing.farmer.display_name }} • 📍 {{ listing.location|default:"India" }}
+          </div>
+          {% if listing.farmer.bio %}
+            <p class="kc-muted" style="margin:0.5rem 0 0; font-size:0.86rem;">{{ listing.farmer.bio }}</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid; gap:1.25rem;">
+    {% if user.is_authenticated and user.is_buyer %}
+      <div class="kc-card">
+        <div class="kc-card-header">
+          <h3 class="kc-card-title">🛒 Place Order</h3>
+          <span class="kc-badge kc-badge-warning">Starts as Pending</span>
+        </div>
+        {% if listing.is_orderable %}
+          <form method="post" action="{% url 'marketplace:place_order' listing.pk %}">
+            {% csrf_token %}
+            <div class="kc-form-group">
+              <label class="kc-label">Quantity ({{ listing.unit }})</label>
+              {{ order_form.quantity }}
+              <div class="kc-help">
+                Estimated Total: <strong id="kc-order-total" style="color:var(--primary);">₹0.00</strong>
+              </div>
+            </div>
+            <div class="kc-form-group">
+              <label class="kc-label">Delivery Address *</label>
+              {{ order_form.delivery_address }}
+            </div>
+            <div class="kc-form-group">
+              <label class="kc-label">Order Notes (Optional)</label>
+              {{ order_form.notes }}
+            </div>
+            <button type="submit" class="kc-btn kc-btn-primary" style="width:100%;">Confirm &amp; Place Order →</button>
+          </form>
+        {% else %}
+          <p class="kc-muted">This produce is currently out of stock or paused.</p>
+        {% endif %}
+      </div>
+
+      <div class="kc-card">
+        <div class="kc-card-header">
+          <h3 class="kc-card-title">💬 Send Inquiry to Farmer</h3>
+        </div>
+        <form method="post" action="{% url 'marketplace:send_inquiry' listing.pk %}">
+          {% csrf_token %}
+          <div class="kc-form-group">
+            <label class="kc-label">Subject *</label>
+            {{ inquiry_form.subject }}
+          </div>
+          <div class="kc-form-group">
+            <label class="kc-label">Message *</label>
+            {{ inquiry_form.message }}
+          </div>
+          <button type="submit" class="kc-btn kc-btn-outline" style="width:100%;">Send Inquiry</button>
+        </form>
+      </div>
+    {% elif user.is_authenticated and user == listing.farmer %}
+      <div class="kc-card">
+        <h3 class="kc-card-title" style="margin-bottom:0.5rem;">Your Listing</h3>
+        <p class="kc-muted" style="font-size:0.9rem;">You own this produce listing. Edit stock, price, or status anytime.</p>
+        <a href="{% url 'marketplace:listing_edit' listing.pk %}" class="kc-btn kc-btn-primary" style="width:100%;">Edit This Listing</a>
+      </div>
+    {% elif not user.is_authenticated %}
+      <div class="kc-card">
+        <h3 class="kc-card-title" style="margin-bottom:0.5rem;">Want to Order or Inquire?</h3>
+        <p class="kc-muted" style="font-size:0.9rem;">Sign in or register as a Buyer to place orders and message farmers directly.</p>
+        <div style="display:grid; gap:0.6rem;">
+          <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="kc-btn kc-btn-primary">Sign In as Buyer</a>
+          <a href="{% url 'accounts:register' %}?role=buyer" class="kc-btn kc-btn-outline">Register New Buyer</a>
+        </div>
+      </div>
+    {% else %}
+      <div class="kc-card">
+        <h3 class="kc-card-title" style="margin-bottom:0.5rem;">Viewing as {{ user.get_role_display }}</h3>
+        <p class="kc-muted" style="font-size:0.9rem;">Only Buyer accounts place produce orders. Use the Admin Center or Farmer Dashboard to manage listings.</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if related_listings %}
+  <section style="margin-top:2rem;">
+    <h3 style="margin:0 0 1rem;">More in {{ listing.category.name }}</h3>
+    <div class="kc-grid kc-grid-3">
+      {% for item in related_listings %}
+        <article class="kc-listing-card">
+          <div class="kc-listing-body">
+            <h4 style="margin:0;">{{ item.title }}</h4>
+            <div class="kc-listing-meta">📍 {{ item.location }}</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.6rem;">
+              <span class="kc-listing-price">₹{{ item.price_per_unit }}/{{ item.unit }}</span>
+              <a href="{% url 'marketplace:listing_detail' item.pk %}" class="kc-btn kc-btn-outline kc-btn-sm">View</a>
+            </div>
+          </div>
+        </article>
+      {% endfor %}
+    </div>
+  </section>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    const qtyInput = document.getElementById('id_quantity');
+    const totalEl = document.getElementById('kc-order-total');
+    const unitPrice = parseFloat('{{ listing.price_per_unit }}') || 0;
+    function updateTotal() {
+      if (!qtyInput || !totalEl) return;
+      const qty = parseFloat(qtyInput.value) || 0;
+      totalEl.textContent = '₹' + (qty * unitPrice).toFixed(2);
+    }
+    if (qtyInput) {
+      qtyInput.addEventListener('input', updateTotal);
+      updateTotal();
+    }
+  })();
+</script>
+{% endblock %}

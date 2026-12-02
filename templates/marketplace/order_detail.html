@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% block title %}Order {{ order.order_number }} — Kisan Connect{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>Order {{ order.order_number }}</h1>
+    <p>Placed on {{ order.created_at|date:"d M Y, h:i A" }} • Current Status: <span class="kc-badge status-{{ order.status }}">{{ order.get_status_display }}</span></p>
+  </div>
+  <a href="{% url 'marketplace:dashboard_redirect' %}" class="kc-btn kc-btn-outline">← Back to Dashboard</a>
+</div>
+
+<div class="kc-card" style="margin-bottom:1.4rem;">
+  <h3 class="kc-card-title">Order Fulfillment Flow</h3>
+  {% if order.status == 'cancelled' %}
+    <div class="kc-alert kc-alert-danger" style="margin-top:0.75rem; margin-bottom:0;">
+      This order was cancelled and inventory was returned to the farmer's listing.
+    </div>
+  {% else %}
+    <div class="kc-stepper">
+      {% for key, label, desc in flow_steps %}
+        {% with idx=forloop.counter0 %}
+          <div class="kc-step {% if order.step_index > idx %}done{% elif order.step_index == idx %}current{% endif %}">
+            <div class="kc-step-dot">{{ forloop.counter }}</div>
+            <div class="kc-step-title">{{ label }}</div>
+            <div class="kc-step-sub">{{ desc }}</div>
+          </div>
+        {% endwith %}
+      {% endfor %}
+    </div>
+    {% if order.status == 'completed' %}
+      <div class="kc-alert kc-alert-success" style="margin-bottom:0;">
+        ✓ Order Completed! All stages (Pending → Accepted → Confirmed → Processing → Completed) are finished.
+      </div>
+    {% endif %}
+  {% endif %}
+</div>
+
+<div class="kc-grid kc-grid-2">
+  <div class="kc-card">
+    <h3 class="kc-card-title" style="margin-bottom:0.85rem;">Order Summary</h3>
+    <div style="display:grid; gap:0.6rem; font-size:0.93rem;">
+      <div><strong>Produce:</strong> <a href="{% url 'marketplace:listing_detail' order.listing.pk %}">{{ order.listing.title }}</a></div>
+      <div><strong>Category:</strong> {{ order.listing.category.icon }} {{ order.listing.category.name }}</div>
+      <div><strong>Quantity:</strong> {{ order.quantity }} {{ order.listing.unit }}</div>
+      <div><strong>Unit Price:</strong> ₹{{ order.unit_price }} / {{ order.listing.unit }}</div>
+      <div><strong>Total Amount:</strong> <span style="font-size:1.15rem; font-weight:800; color:var(--primary);">₹{{ order.total_amount }}</span></div>
+      <hr class="kc-divider">
+      <div><strong>Buyer:</strong> {{ order.buyer.display_name }} ({{ order.buyer.organization_name|default:order.buyer.username }})</div>
+      <div><strong>Farmer:</strong> {{ order.farmer.display_name }} ({{ order.farmer.organization_name|default:order.farmer.username }})</div>
+      <div><strong>Delivery Address:</strong> {{ order.delivery_address }}</div>
+      {% if order.notes %}
+        <div><strong>Notes:</strong> {{ order.notes }}</div>
+      {% endif %}
+    </div>
+
+    {% if user == order.farmer and order.allowed_next_statuses %}
+      <hr class="kc-divider">
+      <h4 style="margin:0 0 0.5rem;">Farmer Workflow Action</h4>
+      <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+        {% for next_s in order.allowed_next_statuses %}
+          <form method="post" action="{% url 'marketplace:farmer_order_status_update' order.pk %}">
+            {% csrf_token %}
+            <input type="hidden" name="status" value="{{ next_s }}">
+            <input type="hidden" name="next" value="{% url 'marketplace:order_detail' order.pk %}">
+            <button type="submit" class="kc-btn {% if next_s == 'cancelled' %}kc-btn-danger{% else %}kc-btn-primary{% endif %} kc-btn-sm">
+              Move to {{ next_s|title }}
+            </button>
+          </form>
+        {% endfor %}
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="kc-card">
+    <h3 class="kc-card-title" style="margin-bottom:0.85rem;">Status Audit History</h3>
+    <div class="kc-feed">
+      {% for entry in history %}
+        <div class="kc-feed-item">
+          <div>
+            <span class="kc-badge status-{{ entry.status }}">{{ entry.get_status_display }}</span>
+            <div style="font-weight:600; margin-top:0.35rem; font-size:0.9rem;">{{ entry.note }}</div>
+            <div class="kc-muted" style="font-size:0.78rem;">
+              By {{ entry.changed_by.display_name|default:"System" }} • {{ entry.created_at|date:"d M Y, h:i A" }}
+            </div>
+          </div>
+        </div>
+      {% empty %}
+        <p class="kc-muted">No status events logged yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endblock %}

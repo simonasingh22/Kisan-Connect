@@ -1,0 +1,316 @@
+{% extends 'base.html' %}
+{% block title %}Admin Command Center — Kisan Connect{% endblock %}
+
+{% block extra_head %}
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>🛡️ Admin Command Center &amp; Analytics</h1>
+    <p>Real-time oversight of Users, Listings, Categories, Inquiries, Complaints &amp; Order Flow</p>
+  </div>
+  <div style="display:flex; align-items:center; gap:0.6rem;">
+    <span class="kc-badge kc-badge-success" id="kc-live-indicator">● Live Sync Active</span>
+    <a href="/django-admin/" class="kc-btn kc-btn-outline kc-btn-sm" target="_blank">Django DB Admin ↗</a>
+  </div>
+</div>
+
+{% include 'marketplace/_admin_tabs.html' %}
+
+<!-- Top KPIs -->
+<section class="kc-grid kc-grid-4" style="margin-bottom:1.25rem;">
+  <div class="kc-stat-card">
+    <span class="kc-stat-label">Total Users</span>
+    <span class="kc-stat-value" id="stat-total-users">{{ summary.total_users }}</span>
+    <span class="kc-stat-sub" id="stat-user-split">{{ summary.admins_count }} Admins • {{ summary.farmers_count }} Sellers • {{ summary.buyers_count }} Buyers</span>
+  </div>
+  <div class="kc-stat-card">
+    <span class="kc-stat-label">Active Listings</span>
+    <span class="kc-stat-value" id="stat-active-listings">{{ summary.active_listings }}</span>
+    <span class="kc-stat-sub">{{ summary.total_listings }} total across {{ summary.total_categories }} categories</span>
+  </div>
+  <div class="kc-stat-card">
+    <span class="kc-stat-label">Total Orders &amp; GMV</span>
+    <span class="kc-stat-value" style="color:var(--primary);">₹<span id="stat-gmv">{{ summary.gmv|floatformat:0 }}</span></span>
+    <span class="kc-stat-sub"><span id="stat-total-orders">{{ summary.total_orders }}</span> orders in pipeline</span>
+  </div>
+  <div class="kc-stat-card">
+    <span class="kc-stat-label">Inquiries &amp; Complaints</span>
+    <span class="kc-stat-value" style="color:var(--warning);"><span id="stat-open-complaints">{{ summary.open_complaints }}</span> open</span>
+    <span class="kc-stat-sub"><span id="stat-open-inquiries">{{ summary.open_inquiries }}</span> open inquiries • {{ summary.total_complaints }} total tickets</span>
+  </div>
+</section>
+
+<!-- Order Pipeline Breakdown -->
+<section class="kc-card" style="margin-bottom:1.4rem;">
+  <div class="kc-card-header">
+    <h2 class="kc-card-title">Order Pipeline Breakdown</h2>
+    <span class="kc-muted" style="font-size:0.84rem;">Pending → Accepted → Confirmed → Processing → Completed</span>
+  </div>
+  <div class="kc-grid kc-grid-4" style="gap:0.85rem;">
+    <div class="kc-card" style="background:var(--bg); padding:0.9rem;">
+      <span class="kc-badge status-pending">Pending</span>
+      <div style="font-size:1.5rem; font-weight:800; margin-top:0.4rem;" id="pipe-pending">{{ summary.status_counts.pending }}</div>
+    </div>
+    <div class="kc-card" style="background:var(--bg); padding:0.9rem;">
+      <span class="kc-badge status-accepted">Accepted</span>
+      <div style="font-size:1.5rem; font-weight:800; margin-top:0.4rem;" id="pipe-accepted">{{ summary.status_counts.accepted }}</div>
+    </div>
+    <div class="kc-card" style="background:var(--bg); padding:0.9rem;">
+      <span class="kc-badge status-confirmed">Confirmed</span>
+      <div style="font-size:1.5rem; font-weight:800; margin-top:0.4rem;" id="pipe-confirmed">{{ summary.status_counts.confirmed }}</div>
+    </div>
+    <div class="kc-card" style="background:var(--bg); padding:0.9rem;">
+      <span class="kc-badge status-processing">Processing</span>
+      <div style="font-size:1.5rem; font-weight:800; margin-top:0.4rem;" id="pipe-processing">{{ summary.status_counts.processing }}</div>
+    </div>
+  </div>
+</section>
+
+<!-- Charts Row -->
+<section class="kc-grid kc-grid-3" style="margin-bottom:1.4rem;">
+  <div class="kc-card">
+    <h3 class="kc-card-title" style="margin-bottom:0.8rem;">Orders by Status</h3>
+    <canvas id="kcStatusChart" height="220"></canvas>
+  </div>
+  <div class="kc-card">
+    <h3 class="kc-card-title" style="margin-bottom:0.8rem;">Listings by Category</h3>
+    <canvas id="kcCategoryChart" height="220"></canvas>
+  </div>
+  <div class="kc-card">
+    <h3 class="kc-card-title" style="margin-bottom:0.8rem;">7-Day Registrations &amp; Orders</h3>
+    <canvas id="kcTrendChart" height="220"></canvas>
+  </div>
+</section>
+
+<!-- Live Feed + Recent Orders & Newly Registered Users -->
+<section class="kc-grid kc-grid-2">
+  <div class="kc-card">
+    <div class="kc-card-header">
+      <h3 class="kc-card-title">⚡ Live Platform Activity Flow</h3>
+      <span class="kc-muted" style="font-size:0.78rem;">Auto-updates every 8s</span>
+    </div>
+    <div class="kc-feed" id="kc-activity-feed">
+      {% for act in recent_activities %}
+        <div class="kc-feed-item">
+          <div>
+            <div style="font-weight:700; font-size:0.9rem;">{{ act.title }}</div>
+            {% if act.detail %}<div class="kc-muted" style="font-size:0.8rem;">{{ act.detail }}</div>{% endif %}
+          </div>
+          <div style="text-align:right; white-space:nowrap;">
+            <span class="kc-badge kc-badge-muted">{{ act.get_action_type_display }}</span>
+            <div class="kc-muted" style="font-size:0.74rem; margin-top:0.2rem;">{{ act.created_at|date:"d M, h:i A" }}</div>
+          </div>
+        </div>
+      {% empty %}
+        <p class="kc-muted">No recent events recorded yet.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div style="display:grid; gap:1.25rem; align-content:start;">
+    <div class="kc-card">
+      <div class="kc-card-header">
+        <h3 class="kc-card-title">Newest Registered Users</h3>
+        <a href="{% url 'marketplace:admin_users' %}" class="kc-btn kc-btn-outline kc-btn-sm">Manage Users</a>
+      </div>
+      <div class="kc-table-wrap">
+        <table class="kc-table">
+          <thead>
+            <tr>
+              <th>User</th>
+              <th>Role</th>
+              <th>Location</th>
+              <th>Joined</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in recent_users %}
+              <tr>
+                <td><strong>{{ u.display_name }}</strong> <span class="kc-muted">@{{ u.username }}</span></td>
+                <td><span class="kc-badge kc-badge-primary">{{ u.get_role_display }}</span></td>
+                <td>{{ u.location|default:"—" }}</td>
+                <td class="kc-muted">{{ u.date_joined|date:"d M, h:i A" }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="kc-card">
+      <div class="kc-card-header">
+        <h3 class="kc-card-title">Recent Orders</h3>
+      </div>
+      <div class="kc-table-wrap">
+        <table class="kc-table">
+          <thead>
+            <tr>
+              <th>Order #</th>
+              <th>Buyer</th>
+              <th>Amount</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ord in recent_orders %}
+              <tr>
+                <td><a href="{% url 'marketplace:order_detail' ord.pk %}" style="font-weight:700;">{{ ord.order_number }}</a></td>
+                <td>{{ ord.buyer.display_name }}</td>
+                <td>₹{{ ord.total_amount }}</td>
+                <td><span class="kc-badge status-{{ ord.status }}">{{ ord.get_status_display }}</span></td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="4" class="kc-muted">No orders yet.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+  (function () {
+    const chartData = {{ chart_json|safe }};
+    let charts = [];
+
+    function renderCharts() {
+      if (typeof Chart === 'undefined') return;
+      charts.forEach(c => c.destroy());
+      charts = [];
+
+      const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
+      const textColor = isDark ? '#e2ece5' : '#1e293b';
+      const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(15,23,42,0.08)';
+
+      const statusCtx = document.getElementById('kcStatusChart');
+      if (statusCtx) {
+        charts.push(new Chart(statusCtx, {
+          type: 'doughnut',
+          data: {
+            labels: chartData.statusLabels,
+            datasets: [{
+              data: chartData.statusValues,
+              backgroundColor: ['#f59e0b', '#0284c7', '#7c3aed', '#ea580c', '#16a34a', '#dc2626'],
+              borderWidth: 0
+            }]
+          },
+          options: {
+            plugins: { legend: { labels: { color: textColor, boxWidth: 12 } } }
+          }
+        }));
+      }
+
+      const catCtx = document.getElementById('kcCategoryChart');
+      if (catCtx) {
+        charts.push(new Chart(catCtx, {
+          type: 'bar',
+          data: {
+            labels: chartData.categoryLabels,
+            datasets: [
+              {
+                label: 'Listings',
+                data: chartData.categoryListings,
+                backgroundColor: '#16a34a',
+                borderRadius: 6
+              },
+              {
+                label: 'Orders',
+                data: chartData.categoryOrders,
+                backgroundColor: '#d97706',
+                borderRadius: 6
+              }
+            ]
+          },
+          options: {
+            scales: {
+              x: { ticks: { color: textColor }, grid: { color: gridColor } },
+              y: { beginAtZero: true, ticks: { color: textColor, precision: 0 }, grid: { color: gridColor } }
+            },
+            plugins: { legend: { labels: { color: textColor } } }
+          }
+        }));
+      }
+
+      const trendCtx = document.getElementById('kcTrendChart');
+      if (trendCtx) {
+        charts.push(new Chart(trendCtx, {
+          type: 'line',
+          data: {
+            labels: chartData.trendLabels,
+            datasets: [
+              {
+                label: 'New Users',
+                data: chartData.trendUsers,
+                borderColor: '#0284c7',
+                backgroundColor: 'rgba(2,132,199,0.15)',
+                tension: 0.35,
+                fill: true
+              },
+              {
+                label: 'Orders Placed',
+                data: chartData.trendOrders,
+                borderColor: '#16a34a',
+                backgroundColor: 'rgba(22,163,74,0.15)',
+                tension: 0.35,
+                fill: true
+              }
+            ]
+          },
+          options: {
+            scales: {
+              x: { ticks: { color: textColor }, grid: { color: gridColor } },
+              y: { beginAtZero: true, ticks: { color: textColor, precision: 0 }, grid: { color: gridColor } }
+            },
+            plugins: { legend: { labels: { color: textColor } } }
+          }
+        }));
+      }
+    }
+
+    renderCharts();
+    window.addEventListener('kc:theme-changed', renderCharts);
+
+    // Live polling so new buyer registrations/orders appear automatically
+    async function pollAdminStats() {
+      try {
+        const res = await fetch('{% url "marketplace:admin_live_stats_api" %}');
+        if (!res.ok) return;
+        const data = await res.json();
+        const s = data.summary;
+        document.getElementById('stat-total-users').textContent = s.total_users;
+        document.getElementById('stat-user-split').textContent = s.admins_count + ' Admins • ' + s.farmers_count + ' Sellers • ' + s.buyers_count + ' Buyers';
+        document.getElementById('stat-active-listings').textContent = s.active_listings;
+        document.getElementById('stat-gmv').textContent = Math.round(s.gmv);
+        document.getElementById('stat-total-orders').textContent = s.total_orders;
+        document.getElementById('stat-open-complaints').textContent = s.open_complaints;
+        document.getElementById('stat-open-inquiries').textContent = s.open_inquiries;
+        document.getElementById('pipe-pending').textContent = s.status_counts.pending || 0;
+        document.getElementById('pipe-accepted').textContent = s.status_counts.accepted || 0;
+        document.getElementById('pipe-confirmed').textContent = s.status_counts.confirmed || 0;
+        document.getElementById('pipe-processing').textContent = s.status_counts.processing || 0;
+
+        const feedEl = document.getElementById('kc-activity-feed');
+        if (feedEl && Array.isArray(data.activities) && data.activities.length) {
+          feedEl.innerHTML = data.activities.map(function (a) {
+            return '<div class="kc-feed-item"><div><div style="font-weight:700;font-size:0.9rem;">' +
+              a.title.replace(/</g, '&lt;') +
+              '</div>' +
+              (a.detail ? '<div class="kc-muted" style="font-size:0.8rem;">' + a.detail.replace(/</g, '&lt;') + '</div>' : '') +
+              '</div><div style="text-align:right;white-space:nowrap;"><span class="kc-badge kc-badge-muted">' +
+              a.action_type + '</span><div class="kc-muted" style="font-size:0.74rem;margin-top:0.2rem;">' +
+              a.created_at + '</div></div></div>';
+          }).join('');
+        }
+      } catch (e) {}
+    }
+
+    setInterval(pollAdminStats, 8000);
+  })();
+</script>
+{% endblock %}

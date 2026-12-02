@@ -1,0 +1,119 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Kisan Connect — SIH 26132{% endblock %}</title>
+  <script>
+    (function () {
+      var saved = localStorage.getItem('kc-theme');
+      if (!saved && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+        saved = 'dark';
+      }
+      document.documentElement.setAttribute('data-theme', saved || 'light');
+    })();
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'css/styles.css' %}">
+  {% block extra_head %}{% endblock %}
+</head>
+<body>
+  <header class="kc-navbar">
+    <div class="kc-container kc-nav-inner">
+      <a href="{% url 'marketplace:home' %}" class="kc-brand">
+        <span class="kc-brand-badge">🌾</span>
+        <span>
+          Kisan Connect
+          <span class="kc-brand-sub">SIH 26132 • Farm-to-Buyer</span>
+        </span>
+      </a>
+
+      <button type="button" class="kc-mobile-toggle" id="kc-mobile-toggle" aria-label="Toggle Menu">☰</button>
+
+      <nav class="kc-nav-links" id="kc-nav-links">
+        <a href="{% url 'marketplace:home' %}" class="kc-nav-link {% if request.resolver_match.url_name == 'home' %}active{% endif %}">Home</a>
+        <a href="{% url 'marketplace:marketplace_list' %}" class="kc-nav-link {% if request.resolver_match.url_name == 'marketplace_list' or request.resolver_match.url_name == 'listing_detail' %}active{% endif %}">Marketplace</a>
+
+        {% if user.is_authenticated %}
+          {% if user.is_platform_admin %}
+            <a href="{% url 'marketplace:admin_dashboard' %}" class="kc-nav-link {% if 'admin_' in request.resolver_match.url_name %}active{% endif %}">
+              Admin Center
+              {% if nav_open_complaints %}
+                <span class="kc-badge kc-badge-danger">{{ nav_open_complaints }}</span>
+              {% endif %}
+            </a>
+          {% elif user.is_farmer %}
+            <a href="{% url 'marketplace:farmer_dashboard' %}" class="kc-nav-link {% if request.resolver_match.url_name == 'farmer_dashboard' %}active{% endif %}">
+              Farmer Dashboard
+              {% if nav_pending_orders %}
+                <span class="kc-badge kc-badge-warning">{{ nav_pending_orders }}</span>
+              {% endif %}
+            </a>
+            <a href="{% url 'marketplace:listing_create' %}" class="kc-nav-link {% if request.resolver_match.url_name == 'listing_create' %}active{% endif %}">+ Add Produce</a>
+          {% else %}
+            <a href="{% url 'marketplace:buyer_dashboard' %}" class="kc-nav-link {% if request.resolver_match.url_name == 'buyer_dashboard' %}active{% endif %}">
+              Buyer Dashboard
+              {% if nav_active_orders %}
+                <span class="kc-badge kc-badge-primary">{{ nav_active_orders }}</span>
+              {% endif %}
+            </a>
+          {% endif %}
+          <a href="{% url 'accounts:profile' %}" class="kc-nav-link {% if request.resolver_match.url_name == 'profile' %}active{% endif %}">Profile</a>
+        {% endif %}
+      </nav>
+
+      <div class="kc-nav-actions">
+        <button type="button" class="kc-theme-btn" id="kc-theme-toggle" title="Toggle Light / Dark Mode">
+          <span id="kc-theme-icon">🌙</span>
+          <span id="kc-theme-text">Dark</span>
+        </button>
+
+        {% if user.is_authenticated %}
+          <span class="kc-badge kc-badge-primary">{{ user.get_role_display }}</span>
+          <form method="post" action="{% url 'accounts:logout' %}" style="margin:0;">
+            {% csrf_token %}
+            <button type="submit" class="kc-btn kc-btn-outline kc-btn-sm">Logout</button>
+          </form>
+        {% else %}
+          <a href="{% url 'accounts:login' %}" class="kc-btn kc-btn-outline kc-btn-sm">Login</a>
+          <a href="{% url 'accounts:register' %}" class="kc-btn kc-btn-primary kc-btn-sm">Register</a>
+        {% endif %}
+      </div>
+    </div>
+  </header>
+
+  <main class="kc-main">
+    <div class="kc-container">
+      {% if messages %}
+        <div class="kc-alerts">
+          {% for message in messages %}
+            <div class="kc-alert kc-alert-{{ message.tags|default:'info' }}" {% if message.tags == 'success' or message.tags == 'info' %}data-auto-dismiss="1"{% endif %}>
+              <span>{{ message }}</span>
+              <button type="button" class="kc-alert-close" onclick="this.parentElement.remove()">×</button>
+            </div>
+          {% endfor %}
+        </div>
+      {% endif %}
+
+      {% block content %}{% endblock %}
+    </div>
+  </main>
+
+  <footer class="kc-footer">
+    <div class="kc-container kc-footer-inner">
+      <div>
+        <strong>Kisan Connect (SIH 26132)</strong> — Direct Farmer-to-Buyer Agricultural Commerce &amp; Analytics Platform
+      </div>
+      <div>
+        Django + SQLite • Roles: Farmer, Buyer &amp; Admin
+      </div>
+    </div>
+  </footer>
+
+  <script src="{% static 'js/app.js' %}"></script>
+  {% block extra_js %}{% endblock %}
+</body>
+</html>

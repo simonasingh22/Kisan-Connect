@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Manage Inquiries — Admin Center{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>💬 Buyer-Farmer Inquiries</h1>
+    <p>Monitor communication between buyers and farmers across produce listings</p>
+  </div>
+  <form method="get">
+    <select name="status" class="kc-input" style="width:auto;" onchange="this.form.submit()">
+      <option value="">All Statuses</option>
+      {% for val, label in status_choices %}
+        <option value="{{ val }}" {% if status_filter == val %}selected{% endif %}>{{ label }}</option>
+      {% endfor %}
+    </select>
+  </form>
+</div>
+
+{% include 'marketplace/_admin_tabs.html' %}
+
+<div class="kc-card">
+  {% if inquiries %}
+    <div style="display:grid; gap:0.9rem;">
+      {% for inq in inquiries %}
+        <div class="kc-card" style="background:var(--bg); padding:1rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.4rem;">
+            <div>
+              <strong>{{ inq.subject }}</strong>
+              <span class="kc-muted" style="font-size:0.84rem;">
+                • Buyer: <strong>{{ inq.buyer.display_name }}</strong> → Farmer: <strong>{{ inq.farmer.display_name }}</strong>
+                {% if inq.listing %}({{ inq.listing.title }}){% endif %}
+              </span>
+            </div>
+            <span class="kc-badge status-{{ inq.status }}">{{ inq.get_status_display }}</span>
+          </div>
+          <p style="margin:0 0 0.5rem; font-size:0.9rem;">{{ inq.message }}</p>
+          {% if inq.farmer_reply %}
+            <div style="padding:0.6rem; border-radius:8px; background:var(--success-soft); font-size:0.86rem; margin-bottom:0.6rem;">
+              <strong>Farmer Reply:</strong> {{ inq.farmer_reply }}
+            </div>
+          {% endif %}
+          <form method="post" action="{% url 'marketplace:admin_inquiry_action' inq.pk %}" style="display:flex; gap:0.5rem;">
+            {% csrf_token %}
+            {% if inq.status != 'closed' %}
+              <input type="hidden" name="status" value="closed">
+              <button type="submit" class="kc-btn kc-btn-outline kc-btn-sm">Mark Closed</button>
+            {% else %}
+              <input type="hidden" name="status" value="open">
+              <button type="submit" class="kc-btn kc-btn-outline kc-btn-sm">Reopen</button>
+            {% endif %}
+          </form>
+        </div>
+      {% endfor %}
+    </div>
+  {% else %}
+    <p class="kc-muted" style="margin:0;">No inquiries found.</p>
+  {% endif %}
+</div>
+{% endblock %}

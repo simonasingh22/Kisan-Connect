@@ -1,0 +1,20 @@
+<div class="kc-admin-tabs">
+  <a href="{% url 'marketplace:admin_dashboard' %}" class="kc-tab {% if request.resolver_match.url_name == 'admin_dashboard' %}active{% endif %}">
+    📊 Analytics &amp; Overview
+  </a>
+  <a href="{% url 'marketplace:admin_users' %}" class="kc-tab {% if request.resolver_match.url_name == 'admin_users' %}active{% endif %}">
+    👥 Users
+  </a>
+  <a href="{% url 'marketplace:admin_listings' %}" class="kc-tab {% if request.resolver_match.url_name == 'admin_listings' %}active{% endif %}">
+    🌾 Listings {% if nav_pending_listings %}({{ nav_pending_listings }} pending){% endif %}
+  </a>
+  <a href="{% url 'marketplace:admin_categories' %}" class="kc-tab {% if request.resolver_match.url_name == 'admin_categories' %}active{% endif %}">
+    🏷️ Categories
+  </a>
+  <a href="{% url 'marketplace:admin_inquiries' %}" class="kc-tab {% if request.resolver_match.url_name == 'admin_inquiries' %}active{% endif %}">
+    💬 Inquiries {% if nav_open_inquiries %}({{ nav_open_inquiries }}){% endif %}
+  </a>
+  <a href="{% url 'marketplace:admin_complaints' %}" class="kc-tab {% if request.resolver_match.url_name == 'admin_complaints' %}active{% endif %}">
+    🛠️ Complaints {% if nav_open_complaints %}({{ nav_open_complaints }}){% endif %}
+  </a>
+</div>

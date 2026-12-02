@@ -1,0 +1,116 @@
+{% extends 'base.html' %}
+{% block title %}Manage Listings — Admin Center{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>🌾 Produce Listings Moderation</h1>
+    <p>Approve pending farmer listings, flag inappropriate items, or remove listings</p>
+  </div>
+  {% if pending_approval_count %}
+    <a href="{% url 'marketplace:admin_listings' %}?approval=pending" class="kc-badge kc-badge-warning" style="padding:0.45rem 0.9rem; font-size:0.86rem;">
+      ⏳ {{ pending_approval_count }} Pending Approval
+    </a>
+  {% endif %}
+</div>
+
+{% include 'marketplace/_admin_tabs.html' %}
+
+<div class="kc-card" style="margin-bottom:1.25rem;">
+  <form method="get" class="kc-grid kc-grid-4" style="align-items:end; gap:0.85rem;">
+    <div>
+      <label class="kc-label">Search</label>
+      <input type="text" name="q" value="{{ search }}" class="kc-input" placeholder="Crop, farmer, city...">
+    </div>
+    <div>
+      <label class="kc-label">Approval State</label>
+      <select name="approval" class="kc-input">
+        <option value="">All Listings</option>
+        <option value="pending" {% if approval_filter == 'pending' %}selected{% endif %}>⏳ Pending Approval</option>
+        <option value="approved" {% if approval_filter == 'approved' %}selected{% endif %}>✓ Approved</option>
+        <option value="flagged" {% if approval_filter == 'flagged' %}selected{% endif %}>🚫 Flagged</option>
+      </select>
+    </div>
+    <div>
+      <label class="kc-label">Category</label>
+      <select name="category" class="kc-input">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+          <option value="{{ cat.id }}" {% if category_id == cat.id|stringformat:'s' %}selected{% endif %}>{{ cat.icon }} {{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="display:flex; gap:0.5rem;">
+      <button type="submit" class="kc-btn kc-btn-primary">Filter</button>
+      <a href="{% url 'marketplace:admin_listings' %}" class="kc-btn kc-btn-outline">Reset</a>
+    </div>
+  </form>
+</div>
+
+<div class="kc-card">
+  <div class="kc-table-wrap">
+    <table class="kc-table">
+      <thead>
+        <tr>
+          <th>Listing</th>
+          <th>Farmer</th>
+          <th>Category</th>
+          <th>Price &amp; Stock</th>
+          <th>Approval &amp; Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in listings %}
+          <tr>
+            <td>
+              <a href="{% url 'marketplace:listing_detail' item.pk %}" style="font-weight:700;">{{ item.title }}</a>
+              <div class="kc-muted" style="font-size:0.78rem;">{{ item.quality_grade }} • {{ item.orders_count }} orders</div>
+            </td>
+            <td>{{ item.farmer.display_name }} <div class="kc-muted" style="font-size:0.78rem;">@{{ item.farmer.username }}</div></td>
+            <td>{{ item.category.icon }} {{ item.category.name }}</td>
+            <td>₹{{ item.price_per_unit }}/{{ item.unit }} <div class="kc-muted" style="font-size:0.78rem;">{{ item.available_quantity }} left</div></td>
+            <td>
+              <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
+                {% if item.status == 'flagged' %}
+                  <span class="kc-badge kc-badge-danger">🚫 Flagged</span>
+                {% elif item.is_approved %}
+                  <span class="kc-badge kc-badge-success">✓ Approved</span>
+                  <span class="kc-badge status-{{ item.status }}">{{ item.get_status_display }}</span>
+                {% else %}
+                  <span class="kc-badge kc-badge-warning">⏳ Pending Approval</span>
+                {% endif %}
+              </div>
+            </td>
+            <td>
+              <div style="display:flex; gap:0.4rem; flex-wrap:wrap; align-items:center;">
+                {% if not item.is_approved or item.status == 'flagged' %}
+                  <form method="post" action="{% url 'marketplace:admin_listing_action' item.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="approve">
+                    <button type="submit" class="kc-btn kc-btn-primary kc-btn-sm">✓ Approve</button>
+                  </form>
+                {% else %}
+                  <span class="kc-badge kc-badge-success">Live</span>
+                  <form method="post" action="{% url 'marketplace:admin_listing_action' item.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="flag">
+                    <button type="submit" class="kc-btn kc-btn-outline kc-btn-sm">Flag</button>
+                  </form>
+                {% endif %}
+                <form method="post" action="{% url 'marketplace:admin_listing_action' item.pk %}" onsubmit="return confirm('Remove this listing?');">
+                  {% csrf_token %}
+                  <input type="hidden" name="action" value="delete">
+                  <button type="submit" class="kc-btn kc-btn-danger kc-btn-sm">Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="6" class="kc-muted">No listings match your filter.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,142 @@
+{% extends 'base.html' %}
+{% block title %}Kisan Connect (SIH 26132) — Farm-to-Buyer Direct Platform{% endblock %}
+
+{% block content %}
+<section class="kc-hero">
+  <div class="kc-hero-grid">
+    <div>
+      <div class="kc-hero-pill">🌱 SIH 26132 • Smart Agricultural Marketplace</div>
+      <h1>Direct Farm-to-Buyer Commerce with Transparent Order Flow</h1>
+      <p>
+        Kisan Connect empowers farmers to list fresh harvests directly, buyers to order and inquire with
+        real-time status tracking (<strong>Pending → Accepted → Confirmed → Processing</strong>), and admins to monitor live analytics.
+      </p>
+      <div style="display:flex; gap:0.75rem; flex-wrap:wrap;">
+        <a href="{% url 'marketplace:marketplace_list' %}" class="kc-btn kc-btn-accent">Explore Marketplace →</a>
+        {% if user.is_authenticated %}
+          <a href="{% url 'marketplace:dashboard_redirect' %}" class="kc-btn kc-btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);">Go to My Dashboard</a>
+        {% else %}
+          <a href="{% url 'accounts:register' %}?role=farmer" class="kc-btn kc-btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);">Join as Farmer</a>
+          <a href="{% url 'accounts:register' %}?role=buyer" class="kc-btn kc-btn-outline" style="color:#fff; border-color:rgba(255,255,255,0.45);">Join as Buyer</a>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="kc-hero-panel">
+      <div style="font-size:0.82rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; margin-bottom:0.8rem; opacity:0.9;">
+        Live SQLite Platform Pulse
+      </div>
+      <div class="kc-hero-stat-grid">
+        <div class="kc-hero-stat">
+          <strong>{{ stats.farmers }}</strong>
+          <span>Verified Farmers</span>
+        </div>
+        <div class="kc-hero-stat">
+          <strong>{{ stats.buyers }}</strong>
+          <span>Registered Buyers</span>
+        </div>
+        <div class="kc-hero-stat">
+          <strong>{{ stats.listings }}</strong>
+          <span>Active Listings</span>
+        </div>
+        <div class="kc-hero-stat">
+          <strong>{{ stats.orders }}</strong>
+          <span>Orders Processed</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="kc-grid kc-grid-3" style="margin-bottom:2rem;">
+  <div class="kc-card">
+    <div class="kc-badge kc-badge-success" style="margin-bottom:0.65rem;">1. Farmer Flow</div>
+    <h3 style="margin:0 0 0.4rem;">List Harvest &amp; Fulfill Orders</h3>
+    <p class="kc-muted" style="margin:0 0 0.85rem; font-size:0.92rem;">
+      Publish crops with grade, stock, and photos. Accept incoming buyer orders and advance them through Accepted → Confirmed → Processing.
+    </p>
+    <a href="{% url 'accounts:register' %}?role=farmer" style="font-weight:700; font-size:0.88rem;">Register as Farmer →</a>
+  </div>
+
+  <div class="kc-card">
+    <div class="kc-badge kc-badge-info" style="margin-bottom:0.65rem;">2. Buyer Flow</div>
+    <h3 style="margin:0 0 0.4rem;">Browse, Inquire &amp; Track</h3>
+    <p class="kc-muted" style="margin:0 0 0.85rem; font-size:0.92rem;">
+      Filter fresh produce by category and price, message farmers directly with inquiries, place orders, and watch live step-by-step progress.
+    </p>
+    <a href="{% url 'accounts:register' %}?role=buyer" style="font-weight:700; font-size:0.88rem;">Register as Buyer →</a>
+  </div>
+
+  <div class="kc-card">
+    <div class="kc-badge kc-badge-purple" style="margin-bottom:0.65rem;">3. Admin Command Center</div>
+    <h3 style="margin:0 0 0.4rem;">Real-Time Governance</h3>
+    <p class="kc-muted" style="margin:0 0 0.85rem; font-size:0.92rem;">
+      Every new buyer, listing, order, inquiry, and complaint reflects immediately in Admin analytics, categories, and complaint resolution desks.
+    </p>
+    <a href="{% url 'accounts:login' %}" style="font-weight:700; font-size:0.88rem;">Sign in to Portal →</a>
+  </div>
+</section>
+
+{% if categories %}
+<section style="margin-bottom:2rem;">
+  <div class="kc-page-header" style="margin-bottom:0.9rem;">
+    <div>
+      <h2 style="margin:0; font-size:1.3rem;">Browse Produce Categories</h2>
+      <p>Managed dynamically by Admin from SQLite</p>
+    </div>
+    <a href="{% url 'marketplace:marketplace_list' %}" class="kc-btn kc-btn-outline kc-btn-sm">View All Produce</a>
+  </div>
+  <div class="kc-grid kc-grid-3">
+    {% for cat in categories %}
+      <a href="{% url 'marketplace:marketplace_list' %}?category={{ cat.slug }}" class="kc-card" style="display:flex; align-items:center; justify-content:space-between; text-decoration:none; color:inherit;">
+        <div style="display:flex; align-items:center; gap:0.75rem;">
+          <span style="font-size:1.8rem;">{{ cat.icon }}</span>
+          <div>
+            <div style="font-weight:700;">{{ cat.name }}</div>
+            <div class="kc-muted" style="font-size:0.82rem;">{{ cat.listing_count }} active listing{{ cat.listing_count|pluralize }}</div>
+          </div>
+        </div>
+        <span style="color:var(--primary); font-weight:700;">→</span>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if featured_listings %}
+<section>
+  <div class="kc-page-header" style="margin-bottom:0.9rem;">
+    <div>
+      <h2 style="margin:0; font-size:1.3rem;">Fresh Harvest Listings</h2>
+      <p>Direct farm-gate prices verified on Kisan Connect</p>
+    </div>
+  </div>
+  <div class="kc-grid kc-grid-3">
+    {% for item in featured_listings %}
+      <article class="kc-listing-card">
+        <div class="kc-listing-media">
+          {% if item.image %}
+            <img src="{{ item.image.url }}" alt="{{ item.title }}">
+          {% else %}
+            <div class="kc-listing-fallback">{{ item.category.icon }}</div>
+          {% endif %}
+          <span class="kc-listing-grade">{{ item.quality_grade }}</span>
+        </div>
+        <div class="kc-listing-body">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
+            <span class="kc-badge kc-badge-primary">{{ item.category.icon }} {{ item.category.name }}</span>
+            <span class="kc-listing-meta">{{ item.available_quantity }} {{ item.unit }} left</span>
+          </div>
+          <h3 style="margin:0.15rem 0; font-size:1.05rem;">{{ item.title }}</h3>
+          <div class="kc-listing-meta">📍 {{ item.location|default:"India" }} • 👨‍🌾 {{ item.farmer.organization_name|default:item.farmer.display_name }}</div>
+          <div style="display:flex; align-items:center; justify-content:space-between; margin-top:auto; padding-top:0.65rem; border-top:1px solid var(--border);">
+            <span class="kc-listing-price">₹{{ item.price_per_unit }} <small style="font-size:0.75rem; font-weight:600; color:var(--text-muted);">/ {{ item.unit }}</small></span>
+            <a href="{% url 'marketplace:listing_detail' item.pk %}" class="kc-btn kc-btn-primary kc-btn-sm">View &amp; Order</a>
+          </div>
+        </div>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

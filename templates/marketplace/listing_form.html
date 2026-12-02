@@ -1,0 +1,91 @@
+{% extends 'base.html' %}
+{% block title %}{% if mode == 'edit' %}Edit Listing{% else %}Add Produce Listing{% endif %} — Kisan Connect{% endblock %}
+
+{% block content %}
+<div class="kc-page-header">
+  <div>
+    <h1>{% if mode == 'edit' %}Edit Produce Listing{% else %}Publish New Produce Listing{% endif %}</h1>
+    <p>List fresh agricultural produce directly for buyers in the Kisan Connect marketplace</p>
+  </div>
+  <a href="{% url 'marketplace:farmer_dashboard' %}" class="kc-btn kc-btn-outline">← Back to Farmer Dashboard</a>
+</div>
+
+<div class="kc-card" style="max-width:820px;">
+  <form method="post" enctype="multipart/form-data">
+    {% csrf_token %}
+
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label">Produce Title *</label>
+        {{ form.title }}
+        {% if form.title.errors %}<div class="kc-error">{{ form.title.errors.0 }}</div>{% endif %}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Category *</label>
+        {{ form.category }}
+        {% if form.category.errors %}<div class="kc-error">{{ form.category.errors.0 }}</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="kc-form-group">
+      <label class="kc-label">Description *</label>
+      {{ form.description }}
+      {% if form.description.errors %}<div class="kc-error">{{ form.description.errors.0 }}</div>{% endif %}
+    </div>
+
+    <div class="kc-grid kc-grid-4">
+      <div class="kc-form-group">
+        <label class="kc-label">Price (₹) *</label>
+        {{ form.price_per_unit }}
+        {% if form.price_per_unit.errors %}<div class="kc-error">{{ form.price_per_unit.errors.0 }}</div>{% endif %}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Unit *</label>
+        {{ form.unit }}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Available Qty *</label>
+        {{ form.available_quantity }}
+        {% if form.available_quantity.errors %}<div class="kc-error">{{ form.available_quantity.errors.0 }}</div>{% endif %}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Min Order Qty *</label>
+        {{ form.min_order_quantity }}
+      </div>
+    </div>
+
+    <div class="kc-grid kc-grid-3">
+      <div class="kc-form-group">
+        <label class="kc-label">Quality Grade</label>
+        {{ form.quality_grade }}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Harvest Date</label>
+        {{ form.harvest_date }}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Listing Status</label>
+        {{ form.status }}
+      </div>
+    </div>
+
+    <div class="kc-grid kc-grid-2">
+      <div class="kc-form-group">
+        <label class="kc-label">Farm / Pickup Location</label>
+        {{ form.location }}
+      </div>
+      <div class="kc-form-group">
+        <label class="kc-label">Produce Photo (Optional)</label>
+        {{ form.image }}
+        {% if listing and listing.image %}
+          <div class="kc-help">Current image uploaded. Choose a new file to replace it.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <button type="submit" class="kc-btn kc-btn-primary">
+      {% if mode == 'edit' %}Save Listing Changes{% else %}Publish Listing Now →{% endif %}
+    </button>
+  </form>
+</div>
+{% endblock %}
