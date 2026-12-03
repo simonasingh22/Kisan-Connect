@@ -1,9 +1,25 @@
 from decimal import Decimal
-from django.test import TestCase
+from django.core.management import call_command, CommandError
+from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
 from accounts.models import User
 from marketplace.models import ActivityLog, Category, Complaint, Inquiry, Order, ProduceListing
+
+
+class LocalMediaMigrationTests(SimpleTestCase):
+    def test_media_migration_requires_cloudinary_storage(self):
+        with self.assertRaisesMessage(CommandError, 'Cloudinary storage is not active'):
+            call_command('migrate_local_media')
+
+
+class HealthEndpointTests(SimpleTestCase):
+    def test_health_endpoint_returns_ok_without_database_access(self):
+        response = self.client.get(reverse('health'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b'ok')
+        self.assertEqual(response['Content-Type'], 'text/plain')
 
 
 class KisanConnectFlowTests(TestCase):
