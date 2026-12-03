@@ -4,7 +4,11 @@ Django settings for Kisan Connect (SIH 26132).
 from pathlib import Path
 import os
 
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+load_dotenv(BASE_DIR / '.env')
 
 SECRET_KEY = os.environ.get(
     'DJANGO_SECRET_KEY',
@@ -16,14 +20,15 @@ DEBUG = True
 ALLOWED_HOSTS = ['*']
 
 INSTALLED_APPS = [
-    'django.contrib.admin',
-    'django.contrib.auth',
-    'django.contrib.contenttypes',
+    'kisan_connect.apps.MongoAdminConfig',
+    'kisan_connect.apps.MongoAuthConfig',
+    'kisan_connect.apps.MongoContentTypesConfig',
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
-    'accounts',
-    'marketplace',
+    'django_mongodb_backend',
+    'accounts.apps.AccountsConfig',
+    'marketplace.apps.MarketplaceConfig',
 ]
 
 MIDDLEWARE = [
@@ -58,9 +63,18 @@ WSGI_APPLICATION = 'kisan_connect.wsgi.application'
 
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        'ENGINE': 'django_mongodb_backend',
+        'HOST': os.environ.get('MONGODB_URI', 'mongodb://127.0.0.1:27017/'),
+        'NAME': os.environ.get('MONGODB_DATABASE', 'kisan_connect'),
     }
+}
+
+DATABASE_ROUTERS = ['django_mongodb_backend.routers.MongoRouter']
+
+MIGRATION_MODULES = {
+    'admin': 'mongo_migrations.admin',
+    'auth': 'mongo_migrations.auth',
+    'contenttypes': 'mongo_migrations.contenttypes',
 }
 
 AUTH_USER_MODEL = 'accounts.User'
@@ -93,7 +107,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
 
-DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
+DEFAULT_AUTO_FIELD = 'django_mongodb_backend.fields.ObjectIdAutoField'
 
 LOGIN_URL = 'accounts:login'
 LOGIN_REDIRECT_URL = 'marketplace:dashboard_redirect'

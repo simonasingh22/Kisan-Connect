@@ -204,6 +204,18 @@ class KisanConnectFlowTests(TestCase):
         self.assertEqual(cat_res.status_code, 200)
         self.assertTrue(Category.objects.filter(name='Spices').exists())
 
+    def test_django_admin_changelists_render_for_object_id_models(self):
+        self.client.force_login(self.admin)
+
+        for url in [
+            reverse('admin:accounts_user_changelist'),
+            reverse('admin:marketplace_category_changelist'),
+            reverse('admin:marketplace_producelisting_changelist'),
+            reverse('admin:marketplace_order_changelist'),
+        ]:
+            with self.subTest(url=url):
+                self.assertEqual(self.client.get(url).status_code, 200)
+
     def test_register_as_admin_and_listing_approval_flow(self):
         # Register a new admin directly
         reg_admin = self.client.post(

@@ -1,54 +1,131 @@
-# Kisan Connect — SIH 26132 (Django + SQLite)
+# Kisan Connect
 
-A full-stack **Farm-to-Buyer Agricultural Commerce & Analytics Platform** built with **Python**, **Django 6**, **SQLite**, and a responsive **Light/Dark Mode** UI.
+A full-stack farm-to-buyer agricultural commerce and analytics platform built with Django and MongoDB.
 
-## Roles & Features
+## Features
 
-1. **Farmer**
-   - Register, sign in, manage profile, and reset forgotten passwords
-   - Publish, edit, pause/remove produce listings with category, quality grade, harvest date, stock, and image upload
-   - Process incoming orders step-by-step: **Pending → Accepted → Confirmed → Processing → Completed**
-   - Reply to buyer inquiries & submit complaints to Admin
+- **Farmers:** manage profiles and produce listings, upload images, process orders, reply to inquiries, and submit complaints.
+- **Buyers:** search and filter the marketplace, compare prices, place and track orders, contact farmers, and submit complaints.
+- **Admins:** manage users, listings, categories, inquiries, complaints, and platform analytics.
+- **Authentication:** custom Farmer, Buyer, and Admin roles, Django admin, and password reset.
 
-2. **Buyer**
-   - Register, sign in, and browse the marketplace with search, category, grade, and price sorting
-   - Place orders with live total calculation & atomic stock deduction
-   - Track order progress in real time through the 4-stage visual stepper (**Pending → Accepted → Confirmed → Processing**)
-   - Send pre-order inquiries to farmers & raise complaints to Admin
+The Django admin is available at `/django-admin/`.
 
-3. **Admin Command Center (`/admin-panel/`)**
-   - Live sync analytics dashboard with Chart.js charts (Order Status Pipeline, Listings by Category, 7-Day Registrations & Orders) & auto-polling Activity Feed
-   - **Users**: verify, suspend, or activate Farmers and Buyers
-   - **Listings**: approve, flag, or delete produce listings
-   - **Categories**: full CRUD + enable/disable toggle
-   - **Inquiries**: monitor buyer-farmer inquiries & close/reopen
-   - **Complaints**: update status (`Open` → `In Progress` → `Resolved` / `Dismissed`) and save resolution notes
-   - Built-in Django DB Admin also available at `/django-admin/`
+## Requirements
 
-## Quick Start (After Cloning from GitHub)
+- Python 3.12 or newer
+- MongoDB 6.0 or newer, configured as a replica set, or MongoDB Atlas
 
-```powershell
-git clone <your-repo-url>
-cd CA-3Danjgo
-pip install -r requirements.txt
-python manage.py migrate
-python manage.py seed_kisan
-python manage.py runserver
+Order placement and cancellation use multi-document transactions. A standalone MongoDB server is not sufficient; use Atlas or configure a local single-node replica set.
+
+## Local setup (Windows PowerShell)
+
+1. Install MongoDB Community Server and ensure its service is running.
+2. Configure the local server as a single-node replica set. Add this to the existing `mongod.cfg` without replacing its other settings:
+
+   ```yaml
+   replication:
+     replSetName: rs0
+   ```
+
+   Restart the MongoDB service, then initialize the replica set once:
+
+   ```powershell
+   mongosh "mongodb://127.0.0.1:27017" --eval "rs.initiate()"
+   ```
+
+   If the replica set is already initialized, check it with `mongosh "mongodb://127.0.0.1:27017" --eval "rs.status()"`.
+
+3. Create and activate a virtual environment, then install the project dependencies:
+
+   ```powershell
+   py -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install -r requirements.txt
+   ```
+
+4. Create your local environment file and set a new Django secret:
+
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+
+   Edit `.env` and set `DJANGO_SECRET_KEY` to a private random value. `.env` is ignored by Git.
+
+5. Initialize MongoDB collections and Django system data:
+
+   ```powershell
+   python manage.py migrate
+   ```
+
+6. (Optional) Load the sample users and marketplace records:
+
+   ```powershell
+   python manage.py seed_kisan
+   ```
+
+7. Start the development server:
+
+   ```powershell
+   python manage.py runserver
+   ```
+
+Open <http://127.0.0.1:8000/>.
+
+## MongoDB Atlas
+
+Create an Atlas cluster, create a database user, and add your client IP address to the project's IP access list. Copy the application connection string from Atlas and put it in `.env`:
+
+```dotenv
+MONGODB_URI=mongodb+srv://<database-user>:<password>@<cluster-host>/?retryWrites=true&w=majority
+MONGODB_DATABASE=kisan_connect
 ```
 
-Open `http://127.0.0.1:8000/` in your browser.
+Replace the placeholders locally and URL-encode special characters in the username or password. Never commit real connection strings or credentials. Atlas clusters support the transactions required by order workflows.
 
-## Demo Credentials (from `seed_kisan`)
+## Environment variables
+
+| Variable | Purpose |
+| --- | --- |
+| `DJANGO_SECRET_KEY` | Django signing key; set a unique secret outside local development. |
+| `MONGODB_URI` | MongoDB connection URI. Defaults to local MongoDB at `127.0.0.1:27017`. |
+| `MONGODB_DATABASE` | Database name. Defaults to `kisan_connect`. |
+
+The app uses PyMongo's default connection pooling; it does not impose unmeasured pool-size or timeout overrides. Monitor connection usage in MongoDB/Atlas and adjust only for observed workload needs.
+
+## Moving existing SQLite records
+
+The existing `db.sqlite3` is not deleted or modified by this migration. Back it up, and preserve the `media` directory because uploaded image files are stored on disk, not in MongoDB. Configure `.env` to point to a new, empty MongoDB database, then run:
+
+```powershell
+python manage.py migrate
+python manage.py migrate_sqlite_data --source .\db.sqlite3 --dry-run
+python manage.py migrate_sqlite_data --source .\db.sqlite3
+```
+
+The command reads SQLite without writing to it, creates new MongoDB ObjectId primary keys, remaps all project foreign keys, and retains password hashes, order numbers, timestamps, role data, and image paths. It refuses to run if target project collections already contain records or if it detects SQLite Django group memberships, user permission assignments, or admin log entries that it cannot safely translate. Django permission/content-type records are generated by MongoDB migrations. Existing browser sessions are not transferred; users will need to sign in again. Keep the SQLite backup until you have verified the migrated records and images.
+
+The migration command checks the source for group memberships, user permission assignments, and admin log entries before making any writes.
+
+## Checks and tests
+
+Run Django checks and tests against a replica-set or Atlas MongoDB deployment:
+
+```powershell
+python manage.py check
+python manage.py test
+```
+
+The test runner uses its own test database. Do not configure production or important local data as the test database.
+
+## Demo credentials
+
+`python manage.py seed_kisan` creates these accounts if they do not already exist:
 
 | Role | Username | Password |
-| :--- | :--- | :--- |
-| **Admin** | `admin` | `admin123` |
-| **Farmer** | `farmer_rajesh` | `kisan123` |
-| **Farmer 2** | `farmer_anita` | `kisan123` |
-| **Buyer** | `buyer_freshmart` | `buyer123` |
-| **Buyer 2** | `buyer_arjun` | `buyer123` |
-
-## Forgot Password (Local Demo Flow)
-1. Click **Forgot password?** on `/accounts/login/`
-2. Enter a registered email or username (e.g., `buyer_freshmart`)
-3. Django generates a cryptographic password reset token (`default_token_generator`), logs the email to the server console, and displays a clickable **Local Demo Reset Link** on the confirmation screen so you can test password reset offline without SMTP.
+| --- | --- | --- |
+| Admin | `admin` | `admin123` |
+| Farmer | `farmer_rajesh` | `kisan123` |
+| Farmer 2 | `farmer_anita` | `kisan123` |
+| Buyer | `buyer_freshmart` | `buyer123` |
+| Buyer 2 | `buyer_arjun` | `buyer123` |

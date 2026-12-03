@@ -2,6 +2,7 @@
 
 import django.core.validators
 import django.db.models.deletion
+import django_mongodb_backend.fields.auto
 from decimal import Decimal
 from django.conf import settings
 from django.db import migrations, models
@@ -19,7 +20,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Category',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', django_mongodb_backend.fields.auto.ObjectIdAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('name', models.CharField(max_length=80, unique=True)),
                 ('slug', models.SlugField(blank=True, max_length=100, unique=True)),
                 ('icon', models.CharField(default='🌾', help_text='Emoji or short symbol', max_length=12)),
@@ -35,7 +36,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='ActivityLog',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', django_mongodb_backend.fields.auto.ObjectIdAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('action_type', models.CharField(choices=[('register', 'User Registered'), ('listing', 'Listing Activity'), ('order', 'Order Placed'), ('order_status', 'Order Status Updated'), ('inquiry', 'Inquiry Activity'), ('complaint', 'Complaint Activity'), ('admin', 'Admin Action')], db_index=True, max_length=24)),
                 ('title', models.CharField(max_length=180)),
                 ('detail', models.CharField(blank=True, max_length=255)),
@@ -49,8 +50,8 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Order',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('order_number', models.CharField(editable=False, max_length=30, unique=True)),
+                ('id', django_mongodb_backend.fields.auto.ObjectIdAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('order_number', models.CharField(editable=False, max_length=36, unique=True)),
                 ('quantity', models.DecimalField(decimal_places=2, max_digits=10, validators=[django.core.validators.MinValueValidator(Decimal('0.10'))])),
                 ('unit_price', models.DecimalField(decimal_places=2, max_digits=10)),
                 ('total_amount', models.DecimalField(decimal_places=2, max_digits=12)),
@@ -69,7 +70,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Complaint',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', django_mongodb_backend.fields.auto.ObjectIdAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('category', models.CharField(choices=[('Quality Issue', 'Quality Issue'), ('Delivery Delay', 'Delivery Delay'), ('Payment Dispute', 'Payment Dispute'), ('Listing Issue', 'Listing Issue'), ('Platform Support', 'Platform Support'), ('Other', 'Other')], default='Platform Support', max_length=40)),
                 ('subject', models.CharField(max_length=160)),
                 ('description', models.TextField()),
@@ -89,7 +90,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='OrderStatusHistory',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', django_mongodb_backend.fields.auto.ObjectIdAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('status', models.CharField(choices=[('pending', 'Pending'), ('accepted', 'Accepted'), ('confirmed', 'Confirmed'), ('processing', 'Processing'), ('completed', 'Completed'), ('cancelled', 'Cancelled')], max_length=20)),
                 ('note', models.CharField(blank=True, max_length=255)),
                 ('created_at', models.DateTimeField(auto_now_add=True)),
@@ -103,7 +104,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='ProduceListing',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', django_mongodb_backend.fields.auto.ObjectIdAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('title', models.CharField(max_length=140)),
                 ('description', models.TextField()),
                 ('price_per_unit', models.DecimalField(decimal_places=2, max_digits=10, validators=[django.core.validators.MinValueValidator(Decimal('0.01'))])),
@@ -133,7 +134,7 @@ class Migration(migrations.Migration):
         migrations.CreateModel(
             name='Inquiry',
             fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
+                ('id', django_mongodb_backend.fields.auto.ObjectIdAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('subject', models.CharField(max_length=150)),
                 ('message', models.TextField()),
                 ('farmer_reply', models.TextField(blank=True)),

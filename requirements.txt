@@ -1,2 +1,4 @@
-Django>=6.0,<7.0
+Django>=6.0,<6.1
+django-mongodb-backend>=6.0.4,<6.1
 Pillow>=11.0
+python-dotenv>=1.0,<2.0

@@ -320,7 +320,7 @@ def farmer_order_status_update_view(request, pk):
     note = request.POST.get('note', '').strip()
 
     with transaction.atomic():
-        order = get_object_or_404(Order.objects.select_for_update(), pk=pk, farmer=request.user)
+        order = get_object_or_404(Order, pk=pk, farmer=request.user)
         if new_status not in order.allowed_next_statuses:
             messages.error(
                 request,
@@ -328,13 +328,25 @@ def farmer_order_status_update_view(request, pk):
             )
             return redirect('marketplace:farmer_dashboard')
 
+        updated = Order.objects.filter(
+            pk=order.pk,
+            farmer=request.user,
+            status=order.status,
+        ).update(status=new_status, updated_at=timezone.now())
+        if not updated:
+            messages.error(request, f'Order {order.order_number} changed before your update could be saved.')
+            return redirect('marketplace:farmer_dashboard')
+
         if new_status == Order.Status.CANCELLED:
-            listing = ProduceListing.objects.select_for_update().get(pk=order.listing_id)
-            listing.available_quantity += order.quantity
+            listing = ProduceListing.objects.get(pk=order.listing_id)
+            ProduceListing.objects.filter(pk=listing.pk).update(
+                available_quantity=F('available_quantity') + order.quantity,
+                updated_at=timezone.now(),
+            )
+            listing.refresh_from_db()
             listing.save()
 
-        order.status = new_status
-        order.save()
+        order.refresh_from_db()
         OrderStatusHistory.objects.create(
             order=order,
             status=new_status,
@@ -439,7 +451,7 @@ def buyer_dashboard_view(request):
 def place_order_view(request, listing_id):
     with transaction.atomic():
         listing = get_object_or_404(
-            ProduceListing.objects.select_for_update(),
+            ProduceListing.objects,
             pk=listing_id,
         )
         if not listing.is_orderable:
@@ -454,15 +466,28 @@ def place_order_view(request, listing_id):
             return redirect('marketplace:listing_detail', pk=listing_id)
 
         order = form.save(commit=False)
+        reserved = ProduceListing.objects.filter(
+            pk=listing.pk,
+            status=ProduceListing.Status.ACTIVE,
+            is_approved=True,
+            available_quantity__gte=order.quantity,
+        ).update(
+            available_quantity=F('available_quantity') - order.quantity,
+            updated_at=timezone.now(),
+        )
+        if not reserved:
+            messages.error(request, 'The available quantity changed. Please review the listing and try again.')
+            return redirect('marketplace:listing_detail', pk=listing_id)
+
+        listing.refresh_from_db()
+        listing.save()
+
         order.buyer = request.user
         order.farmer = listing.farmer
         order.listing = listing
         order.unit_price = listing.price_per_unit
         order.status = Order.Status.PENDING
         order.save()
-
-        listing.available_quantity -= order.quantity
-        listing.save()
 
         OrderStatusHistory.objects.create(
             order=order,
@@ -488,17 +513,29 @@ def place_order_view(request, listing_id):
 @require_POST
 def buyer_cancel_order_view(request, pk):
     with transaction.atomic():
-        order = get_object_or_404(Order.objects.select_for_update(), pk=pk, buyer=request.user)
+        order = get_object_or_404(Order, pk=pk, buyer=request.user)
         if order.status != Order.Status.PENDING:
             messages.error(request, 'Only Pending orders can be cancelled by the buyer.')
             return redirect('marketplace:buyer_dashboard')
 
-        listing = ProduceListing.objects.select_for_update().get(pk=order.listing_id)
-        listing.available_quantity += order.quantity
-        listing.save()
+        updated = Order.objects.filter(
+            pk=order.pk,
+            buyer=request.user,
+            status=Order.Status.PENDING,
+        ).update(status=Order.Status.CANCELLED, updated_at=timezone.now())
+        if not updated:
+            messages.error(request, 'This order changed before cancellation could be saved.')
+            return redirect('marketplace:buyer_dashboard')
 
-        order.status = Order.Status.CANCELLED
-        order.save()
+        listing = ProduceListing.objects.get(pk=order.listing_id)
+        ProduceListing.objects.filter(pk=listing.pk).update(
+            available_quantity=F('available_quantity') + order.quantity,
+            updated_at=timezone.now(),
+        )
+        listing.refresh_from_db()
+        listing.save()
+        order.refresh_from_db()
+
         OrderStatusHistory.objects.create(
             order=order,
             status=Order.Status.CANCELLED,

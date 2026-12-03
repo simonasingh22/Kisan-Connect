@@ -148,7 +148,7 @@ class Order(models.Model):
         Status.CANCELLED: [],
     }
 
-    order_number = models.CharField(max_length=30, unique=True, editable=False)
+    order_number = models.CharField(max_length=36, unique=True, editable=False)
     buyer = models.ForeignKey(
         settings.AUTH_USER_MODEL,
         on_delete=models.CASCADE,
@@ -186,12 +186,12 @@ class Order(models.Model):
         ordering = ['-created_at']
 
     def save(self, *args, **kwargs):
-        if not self.order_number:
-            last_id = Order.objects.order_by('-id').values_list('id', flat=True).first() or 0
-            self.order_number = f'KC-26132-{last_id + 1:04d}'
         if self.unit_price is not None and self.quantity is not None:
             self.total_amount = (Decimal(self.unit_price) * Decimal(self.quantity)).quantize(Decimal('0.01'))
         super().save(*args, **kwargs)
+        if not self.order_number:
+            self.order_number = f'KC-26132-{str(self.pk).upper()}'
+            super().save(update_fields=['order_number'])
 
     @property
     def allowed_next_statuses(self):
