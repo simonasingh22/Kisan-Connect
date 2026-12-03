@@ -1,6 +1,7 @@
 from decimal import Decimal
 from django import forms
 from accounts.forms import StyledFormMixin
+from .category_data import CATEGORY_GROUP_BY_NAME, PRODUCE_CATEGORY_GROUPS
 from .models import Category, Complaint, Inquiry, Order, ProduceListing
 
 
@@ -29,7 +30,32 @@ class ProduceListingForm(StyledFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['category'].queryset = Category.objects.filter(is_active=True)
+        active_categories = list(Category.objects.filter(is_active=True))
+        category_field = self.fields['category']
+        category_field.queryset = Category.objects.filter(is_active=True)
+        category_field.required = True
+        category_field.widget.attrs['required'] = True
+
+        grouped_categories = {group: [] for group, _ in PRODUCE_CATEGORY_GROUPS}
+        other_categories = []
+        for category in active_categories:
+            group = CATEGORY_GROUP_BY_NAME.get(category.name.casefold())
+            if group:
+                grouped_categories[group].append(category)
+            else:
+                other_categories.append(category)
+
+        category_choices = [('', 'Select a category')]
+        for group, _ in PRODUCE_CATEGORY_GROUPS:
+            if grouped_categories[group]:
+                category_choices.append(
+                    (group, [(category.pk, str(category)) for category in grouped_categories[group]])
+                )
+        if other_categories:
+            category_choices.append(
+                ('Other categories', [(category.pk, str(category)) for category in other_categories])
+            )
+        category_field.choices = category_choices
         self._apply_widget_classes()
         self.fields['title'].widget.attrs['placeholder'] = 'e.g. Organic Sharbati Wheat / Fresh Nashik Onions'
         self.fields['description'].widget.attrs['placeholder'] = 'Describe freshness, farming practice, packaging, and pickup/delivery notes...'

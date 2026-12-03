@@ -154,9 +154,20 @@ Create or update the Render Blueprint from this repository and provide `MONGODB_
 
 The application uses local SQLite only as a preserved migration source. MongoDB Atlas is the production database. Do not point deployment migrations or tests at a database containing important data without a verified backup.
 
+### Category data seed
+
+The `seed_produce_categories` command creates only missing produce categories. It never creates or modifies users or listings, and existing category data is preserved. Without flags it is a read-only preview. After deployment, first verify in the Render service settings that `DEBUG` is false and `MONGODB_URI` points to the intended Atlas database. In the Render Shell, preview and then explicitly apply:
+
+```shell
+python manage.py seed_produce_categories
+python manage.py seed_produce_categories --apply
+```
+
+The apply run is idempotent and creates the requested categories in the configured MongoDB database. It does not upload images or create demo listings. Do not run it if the service's database target is uncertain; public page labels are not a substitute for checking Render's private environment configuration.
+
 ## Demo credentials
 
-These are only for a local development database created with `python manage.py seed_kisan`. Never run the seed command in production.
+These are only for a local development database created with `python manage.py seed_kisan`. Never run `seed_kisan` in production.
 
 `python manage.py seed_kisan` creates these accounts if they do not already exist:
 

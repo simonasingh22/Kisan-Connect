@@ -1,4 +1,6 @@
 from decimal import Decimal
+from io import StringIO
+
 from django.core.management import call_command, CommandError
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
@@ -20,6 +22,50 @@ class HealthEndpointTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, b'ok')
         self.assertEqual(response['Content-Type'], 'text/plain')
+
+
+class ProduceCategorySeedCommandTests(TestCase):
+    def test_seed_is_idempotent_non_destructive_and_creates_categories_only(self):
+        existing_category = Category.objects.create(
+            name='Tomato',
+            icon='🍅',
+            description='Preserve existing category data',
+        )
+        output = StringIO()
+
+        call_command('seed_produce_categories', stdout=output)
+        self.assertIn('Dry run', output.getvalue())
+        self.assertEqual(Category.objects.count(), 1)
+        self.assertEqual(ProduceListing.objects.count(), 0)
+        self.assertEqual(User.objects.count(), 0)
+
+        call_command('seed_produce_categories', apply=True, stdout=StringIO())
+        self.assertEqual(Category.objects.count(), 52)
+        self.assertEqual(Category.objects.filter(name__iexact='Tomato').count(), 1)
+        self.assertEqual(
+            set(Category.objects.values_list('name', flat=True)),
+            {
+                'Tomato', 'Potato', 'Onion', 'Cabbage', 'Cauliflower', 'Brinjal',
+                'Green Chilli', 'Capsicum', 'Carrot', 'Spinach', 'Peas', 'Cucumber',
+                'Okra', 'Pumpkin', 'Garlic', 'Ginger',
+                'Mango', 'Banana', 'Apple', 'Orange', 'Grapes', 'Papaya', 'Guava',
+                'Pomegranate', 'Watermelon', 'Muskmelon', 'Lemon',
+                'Wheat', 'Rice', 'Maize', 'Barley', 'Bajra', 'Jowar',
+                'Chickpea', 'Lentils', 'Kidney Beans', 'Green Gram', 'Black Gram',
+                'Pigeon Pea',
+                'Turmeric', 'Coriander', 'Cumin', 'Red Chilli', 'Black Pepper',
+                'Mustard', 'Groundnut', 'Soybean', 'Sunflower',
+                'Sugarcane', 'Cotton', 'Fresh Flowers', 'Dairy Products',
+            },
+        )
+        existing_category.refresh_from_db()
+        self.assertEqual(existing_category.icon, '🍅')
+        self.assertEqual(existing_category.description, 'Preserve existing category data')
+        self.assertEqual(ProduceListing.objects.count(), 0)
+        self.assertEqual(User.objects.count(), 0)
+
+        call_command('seed_produce_categories', apply=True, stdout=StringIO())
+        self.assertEqual(Category.objects.count(), 52)
 
 
 class KisanConnectFlowTests(TestCase):
@@ -219,6 +265,60 @@ class KisanConnectFlowTests(TestCase):
         )
         self.assertEqual(cat_res.status_code, 200)
         self.assertTrue(Category.objects.filter(name='Spices').exists())
+
+    def test_produce_category_is_grouped_required_and_shows_validation_error(self):
+        call_command('seed_produce_categories', apply=True, stdout=StringIO())
+        tomato = Category.objects.get(name='Tomato')
+        self.client.force_login(self.farmer)
+
+        form_response = self.client.get(reverse('marketplace:listing_create'))
+        self.assertContains(form_response, '<optgroup label="Vegetables">')
+        self.assertContains(form_response, '<optgroup label="Fruits">')
+        self.assertContains(form_response, '<optgroup label="Grains &amp; Cereals">')
+        self.assertContains(form_response, '<optgroup label="Pulses &amp; Legumes">')
+        self.assertContains(form_response, '<optgroup label="Spices">')
+        self.assertContains(form_response, '<optgroup label="Oilseeds">')
+        self.assertContains(form_response, '<optgroup label="Other Produce">')
+        self.assertContains(form_response, 'Tomato')
+        self.assertTrue(form_response.context['form'].fields['category'].required)
+
+        invalid_response = self.client.post(
+            reverse('marketplace:listing_create'),
+            {
+                'title': 'Category-less listing',
+                'description': 'A listing without a selected category.',
+                'price_per_unit': '25.00',
+                'unit': ProduceListing.Unit.KG,
+                'available_quantity': '100.00',
+                'min_order_quantity': '10.00',
+                'quality_grade': ProduceListing.Grade.GRADE_A,
+                'location': 'Ludhiana, Punjab',
+                'status': ProduceListing.Status.ACTIVE,
+            },
+        )
+        self.assertEqual(invalid_response.status_code, 200)
+        self.assertContains(invalid_response, 'This field is required.')
+        self.assertEqual(ProduceListing.objects.filter(title='Category-less listing').count(), 0)
+
+        valid_response = self.client.post(
+            reverse('marketplace:listing_create'),
+            {
+                'category': str(tomato.pk),
+                'title': 'Tomatoes with selected category',
+                'description': 'Fresh tomatoes from the category form.',
+                'price_per_unit': '25.00',
+                'unit': ProduceListing.Unit.KG,
+                'available_quantity': '100.00',
+                'min_order_quantity': '10.00',
+                'quality_grade': ProduceListing.Grade.GRADE_A,
+                'location': 'Ludhiana, Punjab',
+                'status': ProduceListing.Status.ACTIVE,
+            },
+        )
+        self.assertEqual(valid_response.status_code, 302)
+        saved_listing = ProduceListing.objects.get(title='Tomatoes with selected category')
+        self.assertEqual(saved_listing.category, tomato)
+        self.assertFalse(saved_listing.is_approved)
 
     def test_django_admin_changelists_render_for_object_id_models(self):
         self.client.force_login(self.admin)
