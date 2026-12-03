@@ -23,6 +23,12 @@
       <div class="kc-form-group">
         <label class="kc-label">Category *</label>
         {{ form.category }}
+        {% if form.legacy_category_name %}
+          <div class="kc-help">
+            This listing currently uses the legacy category "{{ form.legacy_category_name }}".
+            Choose a parent category to reclassify it; the existing listing is unchanged until you save.
+          </div>
+        {% endif %}
         {% if form.category.errors %}<div class="kc-error">{{ form.category.errors.0 }}</div>{% endif %}
       </div>
     </div>

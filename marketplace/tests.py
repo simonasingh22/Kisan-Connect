@@ -9,6 +9,20 @@ from accounts.models import User
 from marketplace.models import ActivityLog, Category, Complaint, Inquiry, Order, ProduceListing
 
 
+PARENT_CATEGORY_NAMES = (
+    'Vegetables',
+    'Fruits',
+    'Grains & Cereals',
+    'Dry Fruits & Nuts',
+    'Pulses & Legumes',
+    'Spices & Herbs',
+    'Oilseeds',
+    'Dairy Products',
+    'Flowers',
+    'Other Agricultural Produce',
+)
+
+
 class LocalMediaMigrationTests(SimpleTestCase):
     def test_media_migration_requires_cloudinary_storage(self):
         with self.assertRaisesMessage(CommandError, 'Cloudinary storage is not active'):
@@ -26,46 +40,70 @@ class HealthEndpointTests(SimpleTestCase):
 
 class ProduceCategorySeedCommandTests(TestCase):
     def test_seed_is_idempotent_non_destructive_and_creates_categories_only(self):
-        existing_category = Category.objects.create(
+        existing_parent = Category.objects.create(
+            name='Vegetables',
+            icon='🌿',
+            description='Preserve existing parent category data',
+        )
+        legacy_category = Category.objects.create(
             name='Tomato',
             icon='🍅',
-            description='Preserve existing category data',
+            description='Preserve legacy category data',
+        )
+        farmer = User.objects.create_user(
+            username='legacy_farmer',
+            email='legacy_farmer@test.com',
+            password='password123',
+            role=User.Role.FARMER,
+        )
+        legacy_listing = ProduceListing.objects.create(
+            farmer=farmer,
+            category=legacy_category,
+            title='Legacy tomato listing',
+            description='Existing listing stays associated with its category.',
+            price_per_unit=Decimal('25.00'),
+            available_quantity=Decimal('100.00'),
+            min_order_quantity=Decimal('10.00'),
+            is_approved=False,
         )
         output = StringIO()
 
         call_command('seed_produce_categories', stdout=output)
         self.assertIn('Dry run', output.getvalue())
-        self.assertEqual(Category.objects.count(), 1)
-        self.assertEqual(ProduceListing.objects.count(), 0)
-        self.assertEqual(User.objects.count(), 0)
+        self.assertEqual(Category.objects.count(), 2)
+        self.assertEqual(ProduceListing.objects.count(), 1)
+        self.assertEqual(User.objects.count(), 1)
 
         call_command('seed_produce_categories', apply=True, stdout=StringIO())
-        self.assertEqual(Category.objects.count(), 52)
-        self.assertEqual(Category.objects.filter(name__iexact='Tomato').count(), 1)
         self.assertEqual(
-            set(Category.objects.values_list('name', flat=True)),
-            {
-                'Tomato', 'Potato', 'Onion', 'Cabbage', 'Cauliflower', 'Brinjal',
-                'Green Chilli', 'Capsicum', 'Carrot', 'Spinach', 'Peas', 'Cucumber',
-                'Okra', 'Pumpkin', 'Garlic', 'Ginger',
-                'Mango', 'Banana', 'Apple', 'Orange', 'Grapes', 'Papaya', 'Guava',
-                'Pomegranate', 'Watermelon', 'Muskmelon', 'Lemon',
-                'Wheat', 'Rice', 'Maize', 'Barley', 'Bajra', 'Jowar',
-                'Chickpea', 'Lentils', 'Kidney Beans', 'Green Gram', 'Black Gram',
-                'Pigeon Pea',
-                'Turmeric', 'Coriander', 'Cumin', 'Red Chilli', 'Black Pepper',
-                'Mustard', 'Groundnut', 'Soybean', 'Sunflower',
-                'Sugarcane', 'Cotton', 'Fresh Flowers', 'Dairy Products',
-            },
+            set(Category.objects.filter(name__in=PARENT_CATEGORY_NAMES).values_list('name', flat=True)),
+            set(PARENT_CATEGORY_NAMES),
         )
-        existing_category.refresh_from_db()
-        self.assertEqual(existing_category.icon, '🍅')
-        self.assertEqual(existing_category.description, 'Preserve existing category data')
-        self.assertEqual(ProduceListing.objects.count(), 0)
-        self.assertEqual(User.objects.count(), 0)
+        self.assertEqual(Category.objects.count(), 11)
+        self.assertEqual(Category.objects.filter(name__iexact='Tomato').count(), 1)
+        self.assertTrue(Category.objects.filter(name='Tomato').exists())
+        self.assertEqual(legacy_listing.category_id, legacy_category.pk)
+
+        existing_parent.refresh_from_db()
+        self.assertEqual(existing_parent.icon, '🌿')
+        self.assertEqual(
+            existing_parent.description,
+            'Preserve existing parent category data',
+        )
+        legacy_category.refresh_from_db()
+        self.assertEqual(legacy_category.icon, '🍅')
+        self.assertEqual(legacy_category.description, 'Preserve legacy category data')
+        legacy_listing.refresh_from_db()
+        self.assertEqual(legacy_listing.category_id, legacy_category.pk)
+        self.assertFalse(legacy_listing.is_approved)
+
+        self.assertEqual(ProduceListing.objects.count(), 1)
+        self.assertEqual(User.objects.count(), 1)
 
         call_command('seed_produce_categories', apply=True, stdout=StringIO())
-        self.assertEqual(Category.objects.count(), 52)
+        self.assertEqual(Category.objects.count(), 11)
+        self.assertEqual(ProduceListing.objects.count(), 1)
+        self.assertEqual(User.objects.count(), 1)
 
 
 class KisanConnectFlowTests(TestCase):
@@ -266,59 +304,81 @@ class KisanConnectFlowTests(TestCase):
         self.assertEqual(cat_res.status_code, 200)
         self.assertTrue(Category.objects.filter(name='Spices').exists())
 
-    def test_produce_category_is_grouped_required_and_shows_validation_error(self):
+    def test_produce_category_options_are_flat_required_and_save_parent_category(self):
         call_command('seed_produce_categories', apply=True, stdout=StringIO())
-        tomato = Category.objects.get(name='Tomato')
+        tomato = Category.objects.create(name='Tomato', icon='🍅')
+        Category.objects.create(name='Wheat', icon='🌾')
+        Category.objects.create(name='Almonds', icon='🥜')
+        vegetables = Category.objects.get(name='Vegetables')
         self.client.force_login(self.farmer)
 
         form_response = self.client.get(reverse('marketplace:listing_create'))
-        self.assertContains(form_response, '<optgroup label="Vegetables">')
-        self.assertContains(form_response, '<optgroup label="Fruits">')
-        self.assertContains(form_response, '<optgroup label="Grains &amp; Cereals">')
-        self.assertContains(form_response, '<optgroup label="Pulses &amp; Legumes">')
-        self.assertContains(form_response, '<optgroup label="Spices">')
-        self.assertContains(form_response, '<optgroup label="Oilseeds">')
-        self.assertContains(form_response, '<optgroup label="Other Produce">')
-        self.assertContains(form_response, 'Tomato')
-        self.assertTrue(form_response.context['form'].fields['category'].required)
-
-        invalid_response = self.client.post(
-            reverse('marketplace:listing_create'),
-            {
-                'title': 'Category-less listing',
-                'description': 'A listing without a selected category.',
-                'price_per_unit': '25.00',
-                'unit': ProduceListing.Unit.KG,
-                'available_quantity': '100.00',
-                'min_order_quantity': '10.00',
-                'quality_grade': ProduceListing.Grade.GRADE_A,
-                'location': 'Ludhiana, Punjab',
-                'status': ProduceListing.Status.ACTIVE,
-            },
+        category_field = form_response.context['form'].fields['category']
+        category_labels = [label for _value, label in category_field.choices]
+        self.assertEqual(category_labels, ['Select a category', *PARENT_CATEGORY_NAMES])
+        self.assertNotContains(form_response, '<optgroup')
+        self.assertTrue(category_field.required)
+        self.assertTrue(category_field.widget.attrs['required'])
+        self.assertFalse(
+            {'Tomato', 'Wheat', 'Almonds', 'Potato', 'Mango'}.intersection(category_labels)
         )
+
+        listing_data = {
+            'title': 'Category-less listing',
+            'description': 'A listing without a selected category.',
+            'price_per_unit': '25.00',
+            'unit': ProduceListing.Unit.KG,
+            'available_quantity': '100.00',
+            'min_order_quantity': '10.00',
+            'quality_grade': ProduceListing.Grade.GRADE_A,
+            'location': 'Ludhiana, Punjab',
+            'status': ProduceListing.Status.ACTIVE,
+        }
+        invalid_response = self.client.post(reverse('marketplace:listing_create'), listing_data)
         self.assertEqual(invalid_response.status_code, 200)
         self.assertContains(invalid_response, 'This field is required.')
         self.assertEqual(ProduceListing.objects.filter(title='Category-less listing').count(), 0)
 
+        legacy_category_response = self.client.post(
+            reverse('marketplace:listing_create'),
+            {**listing_data, 'category': str(tomato.pk), 'title': 'Legacy category listing'},
+        )
+        self.assertEqual(legacy_category_response.status_code, 200)
+        self.assertTrue(legacy_category_response.context['form'].errors['category'])
+        self.assertEqual(ProduceListing.objects.filter(title='Legacy category listing').count(), 0)
+
         valid_response = self.client.post(
             reverse('marketplace:listing_create'),
             {
-                'category': str(tomato.pk),
-                'title': 'Tomatoes with selected category',
-                'description': 'Fresh tomatoes from the category form.',
-                'price_per_unit': '25.00',
-                'unit': ProduceListing.Unit.KG,
-                'available_quantity': '100.00',
-                'min_order_quantity': '10.00',
-                'quality_grade': ProduceListing.Grade.GRADE_A,
-                'location': 'Ludhiana, Punjab',
-                'status': ProduceListing.Status.ACTIVE,
+                **listing_data,
+                'category': str(vegetables.pk),
+                'title': 'Tomatoes with selected parent category',
+                'description': 'Fresh tomatoes assigned to the vegetables parent category.',
             },
         )
         self.assertEqual(valid_response.status_code, 302)
-        saved_listing = ProduceListing.objects.get(title='Tomatoes with selected category')
-        self.assertEqual(saved_listing.category, tomato)
+        saved_listing = ProduceListing.objects.get(title='Tomatoes with selected parent category')
+        self.assertEqual(saved_listing.category, vegetables)
         self.assertFalse(saved_listing.is_approved)
+
+    def test_legacy_listing_category_is_preserved_and_explained_on_edit(self):
+        call_command('seed_produce_categories', apply=True, stdout=StringIO())
+        self.client.force_login(self.farmer)
+
+        response = self.client.get(
+            reverse('marketplace:listing_edit', args=[self.listing.pk])
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'legacy category')
+        self.assertContains(response, 'Grains')
+        self.assertEqual(response.context['form'].legacy_category_name, 'Grains')
+        self.assertEqual(self.listing.category.name, 'Grains')
+        category_labels = [
+            label
+            for _value, label in response.context['form'].fields['category'].choices
+        ]
+        self.assertEqual(category_labels, ['Select a category', *PARENT_CATEGORY_NAMES])
 
     def test_django_admin_changelists_render_for_object_id_models(self):
         self.client.force_login(self.admin)

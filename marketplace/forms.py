@@ -1,7 +1,7 @@
 from decimal import Decimal
 from django import forms
 from accounts.forms import StyledFormMixin
-from .category_data import CATEGORY_GROUP_BY_NAME, PRODUCE_CATEGORY_GROUPS
+from .category_data import PRODUCE_CATEGORIES
 from .models import Category, Complaint, Inquiry, Order, ProduceListing
 
 
@@ -30,32 +30,27 @@ class ProduceListingForm(StyledFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        active_categories = list(Category.objects.filter(is_active=True))
         category_field = self.fields['category']
-        category_field.queryset = Category.objects.filter(is_active=True)
         category_field.required = True
         category_field.widget.attrs['required'] = True
 
-        grouped_categories = {group: [] for group, _ in PRODUCE_CATEGORY_GROUPS}
-        other_categories = []
-        for category in active_categories:
-            group = CATEGORY_GROUP_BY_NAME.get(category.name.casefold())
-            if group:
-                grouped_categories[group].append(category)
-            else:
-                other_categories.append(category)
+        available_categories = []
+        for name, _icon in PRODUCE_CATEGORIES:
+            category = Category.objects.filter(name__iexact=name, is_active=True).first()
+            if category is not None:
+                available_categories.append((name, category))
 
-        category_choices = [('', 'Select a category')]
-        for group, _ in PRODUCE_CATEGORY_GROUPS:
-            if grouped_categories[group]:
-                category_choices.append(
-                    (group, [(category.pk, str(category)) for category in grouped_categories[group]])
-                )
-        if other_categories:
-            category_choices.append(
-                ('Other categories', [(category.pk, str(category)) for category in other_categories])
-            )
-        category_field.choices = category_choices
+        category_ids = [category.pk for _, category in available_categories]
+        category_field.queryset = Category.objects.filter(pk__in=category_ids)
+        category_field.choices = [
+            ('', 'Select a category'),
+            *[(category.pk, name) for name, category in available_categories],
+        ]
+
+        self.legacy_category_name = None
+        if self.instance.pk and self.instance.category_id not in category_ids:
+            self.legacy_category_name = self.instance.category.name
+
         self._apply_widget_classes()
         self.fields['title'].widget.attrs['placeholder'] = 'e.g. Organic Sharbati Wheat / Fresh Nashik Onions'
         self.fields['description'].widget.attrs['placeholder'] = 'Describe freshness, farming practice, packaging, and pickup/delivery notes...'

@@ -37,18 +37,10 @@
 <div class="kc-card" style="margin-bottom:1.25rem; background:var(--bg-subtle);">
   <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:1rem;">
     <div>
-      <strong style="font-size:0.95rem;">🔐 Password Security &amp; Seeded Demo Credentials</strong>
+      <strong style="font-size:0.95rem;">🔐 Password Security</strong>
       <p class="kc-muted" style="margin:0.25rem 0 0.5rem; font-size:0.84rem;">
-        Django stores passwords as one-way PBKDF2 hashes in SQLite (plain-text passwords cannot be viewed after signup).
-        If you forget a test user's password, use <strong>Set Password</strong> in the table below.
+        Passwords are stored as one-way hashes and cannot be viewed after signup. Use <strong>Set Password</strong> in the table below to change a user's password.
       </p>
-      <div style="display:flex; gap:0.5rem; flex-wrap:wrap; font-size:0.82rem;">
-        <span class="kc-badge kc-badge-purple">Admin: admin / admin123</span>
-        <span class="kc-badge kc-badge-success">Seller 1: farmer_rajesh / kisan123</span>
-        <span class="kc-badge kc-badge-success">Seller 2: farmer_anita / kisan123</span>
-        <span class="kc-badge kc-badge-info">Buyer 1: buyer_freshmart / buyer123</span>
-        <span class="kc-badge kc-badge-info">Buyer 2: buyer_arjun / buyer123</span>
-      </div>
     </div>
     <a href="/django-admin/accounts/user/" target="_blank" class="kc-btn kc-btn-outline kc-btn-sm">Open Django User DB ↗</a>
   </div>

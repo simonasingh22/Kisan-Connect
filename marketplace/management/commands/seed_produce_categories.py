@@ -1,6 +1,6 @@
 from django.core.management.base import BaseCommand, CommandError
 
-from marketplace.category_data import CATEGORY_ICONS, PRODUCE_CATEGORY_GROUPS
+from marketplace.category_data import PRODUCE_CATEGORIES
 from marketplace.models import Category
 
 
@@ -15,18 +15,13 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
-        category_specs = [
-            (group, name)
-            for group, names in PRODUCE_CATEGORY_GROUPS
-            for name in names
-        ]
         existing_categories = {
             name.casefold(): Category.objects.filter(name__iexact=name).first()
-            for _, name in category_specs
+            for name, _icon in PRODUCE_CATEGORIES
         }
         inactive_categories = [
             name
-            for _, name in category_specs
+            for name, _icon in PRODUCE_CATEGORIES
             if existing_categories[name.casefold()] is not None
             and not existing_categories[name.casefold()].is_active
         ]
@@ -37,26 +32,26 @@ class Command(BaseCommand):
             )
 
         missing_categories = [
-            (group, name)
-            for group, name in category_specs
+            (name, icon)
+            for name, icon in PRODUCE_CATEGORIES
             if existing_categories[name.casefold()] is None
         ]
         if not options['apply']:
             self.stdout.write(
-                f'Dry run: would create {len(missing_categories)} categories. '
+                f'Dry run: would create {len(missing_categories)} parent categories. '
                 'Pass --apply to write them.'
             )
             return
 
-        for group, name in missing_categories:
+        for name, icon in missing_categories:
             Category.objects.create(
                 name=name,
-                icon=CATEGORY_ICONS[group],
+                icon=icon,
             )
 
         self.stdout.write(
             self.style.SUCCESS(
-                f'Category seed complete: created {len(missing_categories)} categories; '
-                'existing categories were left unchanged.'
+                f'Category seed complete: created {len(missing_categories)} parent categories; '
+                'existing and legacy categories were left unchanged.'
             )
         )

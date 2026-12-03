@@ -2,8 +2,7 @@
 {% block title %}Login — Kisan Connect{% endblock %}
 
 {% block content %}
-<div class="kc-grid kc-grid-2" style="max-width:940px; margin:1.5rem auto; align-items:start;">
-  <div class="kc-card">
+<div class="kc-card" style="max-width:480px; margin:1.5rem auto;">
     <h1 style="margin:0 0 0.35rem; font-size:1.55rem;">Sign in to Kisan Connect</h1>
     <p class="kc-muted" style="margin:0 0 1.25rem; font-size:0.92rem;">
       Access your Farmer, Buyer, or Admin dashboard.
@@ -43,36 +42,5 @@
     <p style="margin:0; font-size:0.9rem; text-align:center;" class="kc-muted">
       New to Kisan Connect? <a href="{% url 'accounts:register' %}" style="font-weight:700;">Create Farmer / Buyer Account</a>
     </p>
-  </div>
-
-  <div class="kc-card">
-    <div class="kc-badge kc-badge-info" style="margin-bottom:0.65rem;">Quick Demo Access</div>
-    <h3 style="margin:0 0 0.45rem;">1-Click Role Credentials</h3>
-    <p class="kc-muted" style="font-size:0.88rem; margin:0 0 1rem;">
-      Click any role below to auto-fill its seeded demo credentials, then hit <strong>Sign In</strong>.
-    </p>
-
-    <div style="display:grid; gap:0.65rem;">
-      <button type="button" class="kc-btn kc-btn-outline" style="justify-content:space-between;" data-demo-user="admin" data-demo-pass="admin123">
-        <span>🛡️ <strong>Admin</strong> (Command Center)</span>
-        <span class="kc-muted" style="font-size:0.8rem;">admin / admin123</span>
-      </button>
-      <button type="button" class="kc-btn kc-btn-outline" style="justify-content:space-between;" data-demo-user="farmer_rajesh" data-demo-pass="kisan123">
-        <span>👨‍🌾 <strong>Farmer</strong> (Rajesh Patel)</span>
-        <span class="kc-muted" style="font-size:0.8rem;">farmer_rajesh / kisan123</span>
-      </button>
-      <button type="button" class="kc-btn kc-btn-outline" style="justify-content:space-between;" data-demo-user="buyer_freshmart" data-demo-pass="buyer123">
-        <span>🛒 <strong>Buyer</strong> (FreshMart)</span>
-        <span class="kc-muted" style="font-size:0.8rem;">buyer_freshmart / buyer123</span>
-      </button>
-    </div>
-
-    <div class="kc-card" style="margin-top:1rem; background:var(--bg); padding:0.9rem;">
-      <div style="font-size:0.82rem; font-weight:700; margin-bottom:0.25rem;">Live Flow Test Tip</div>
-      <div class="kc-muted" style="font-size:0.8rem;">
-        Register a new Buyer in one browser window and place an order — it will immediately show up in both the Farmer dashboard and Admin analytics!
-      </div>
-    </div>
-  </div>
 </div>
 {% endblock %}
