@@ -13,13 +13,12 @@
         {% if listing.image %}
           <img src="{{ listing.image.url }}" alt="{{ listing.title }}" style="width:100%; height:100%; object-fit:cover;">
         {% else %}
-          <div class="kc-listing-fallback" style="font-size:4.5rem;">{{ listing.category.icon }}</div>
+          <div class="kc-listing-fallback" style="font-size:4.5rem;">🌾</div>
         {% endif %}
         <span class="kc-listing-grade">{{ listing.quality_grade }}</span>
       </div>
       <div style="padding:1.4rem;">
-        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:0.5rem; margin-bottom:0.65rem;">
-          <span class="kc-badge kc-badge-primary">{{ listing.category.icon }} {{ listing.category.name }}</span>
+        <div style="margin-bottom:0.65rem;">
           <span class="kc-badge status-{{ listing.status }}">{{ listing.get_status_display }}</span>
         </div>
         <h1 style="margin:0 0 0.5rem; font-size:1.65rem;">{{ listing.title }}</h1>
@@ -139,25 +138,6 @@
   </div>
 </div>
 
-{% if related_listings %}
-  <section style="margin-top:2rem;">
-    <h3 style="margin:0 0 1rem;">More in {{ listing.category.name }}</h3>
-    <div class="kc-grid kc-grid-3">
-      {% for item in related_listings %}
-        <article class="kc-listing-card">
-          <div class="kc-listing-body">
-            <h4 style="margin:0;">{{ item.title }}</h4>
-            <div class="kc-listing-meta">📍 {{ item.location }}</div>
-            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:0.6rem;">
-              <span class="kc-listing-price">₹{{ item.price_per_unit }}/{{ item.unit }}</span>
-              <a href="{% url 'marketplace:listing_detail' item.pk %}" class="kc-btn kc-btn-outline kc-btn-sm">View</a>
-            </div>
-          </div>
-        </article>
-      {% endfor %}
-    </div>
-  </section>
-{% endif %}
 {% endblock %}
 
 {% block extra_js %}

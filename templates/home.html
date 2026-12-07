@@ -62,7 +62,7 @@
     <div class="kc-badge kc-badge-info" style="margin-bottom:0.65rem;">2. Buyer Flow</div>
     <h3 style="margin:0 0 0.4rem;">Browse, Inquire &amp; Track</h3>
     <p class="kc-muted" style="margin:0 0 0.85rem; font-size:0.92rem;">
-      Filter fresh produce by category and price, message farmers directly with inquiries, place orders, and watch live step-by-step progress.
+      Search fresh produce by name and price, message farmers directly with inquiries, place orders, and watch live step-by-step progress.
     </p>
     <a href="{% url 'accounts:register' %}?role=buyer" style="font-weight:700; font-size:0.88rem;">Register as Buyer →</a>
   </div>
@@ -71,37 +71,11 @@
     <div class="kc-badge kc-badge-purple" style="margin-bottom:0.65rem;">3. Admin Command Center</div>
     <h3 style="margin:0 0 0.4rem;">Real-Time Governance</h3>
     <p class="kc-muted" style="margin:0 0 0.85rem; font-size:0.92rem;">
-      Every new buyer, listing, order, inquiry, and complaint reflects immediately in Admin analytics, categories, and complaint resolution desks.
+      Every new buyer, listing, order, inquiry, and complaint reflects immediately in Admin analytics and complaint resolution desks.
     </p>
     <a href="{% url 'accounts:login' %}" style="font-weight:700; font-size:0.88rem;">Sign in to Portal →</a>
   </div>
 </section>
-
-{% if categories %}
-<section style="margin-bottom:2rem;">
-  <div class="kc-page-header" style="margin-bottom:0.9rem;">
-    <div>
-      <h2 style="margin:0; font-size:1.3rem;">Browse Produce Categories</h2>
-      <p>Managed dynamically by Admin</p>
-    </div>
-    <a href="{% url 'marketplace:marketplace_list' %}" class="kc-btn kc-btn-outline kc-btn-sm">View All Produce</a>
-  </div>
-  <div class="kc-grid kc-grid-3">
-    {% for cat in categories %}
-      <a href="{% url 'marketplace:marketplace_list' %}?category={{ cat.slug }}" class="kc-card" style="display:flex; align-items:center; justify-content:space-between; text-decoration:none; color:inherit;">
-        <div style="display:flex; align-items:center; gap:0.75rem;">
-          <span style="font-size:1.8rem;">{{ cat.icon }}</span>
-          <div>
-            <div style="font-weight:700;">{{ cat.name }}</div>
-            <div class="kc-muted" style="font-size:0.82rem;">{{ cat.listing_count }} active listing{{ cat.listing_count|pluralize }}</div>
-          </div>
-        </div>
-        <span style="color:var(--primary); font-weight:700;">→</span>
-      </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
 
 {% if featured_listings %}
 <section>
@@ -118,13 +92,12 @@
           {% if item.image %}
             <img src="{{ item.image.url }}" alt="{{ item.title }}">
           {% else %}
-            <div class="kc-listing-fallback">{{ item.category.icon }}</div>
+            <div class="kc-listing-fallback">🌾</div>
           {% endif %}
           <span class="kc-listing-grade">{{ item.quality_grade }}</span>
         </div>
         <div class="kc-listing-body">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
-            <span class="kc-badge kc-badge-primary">{{ item.category.icon }} {{ item.category.name }}</span>
             <span class="kc-listing-meta">{{ item.available_quantity }} {{ item.unit }} left</span>
           </div>
           <h3 style="margin:0.15rem 0; font-size:1.05rem;">{{ item.title }}</h3>

@@ -17,7 +17,7 @@
 {% include 'marketplace/_admin_tabs.html' %}
 
 <div class="kc-card" style="margin-bottom:1.25rem;">
-  <form method="get" class="kc-grid kc-grid-4" style="align-items:end; gap:0.85rem;">
+  <form method="get" class="kc-grid kc-grid-3" style="align-items:end; gap:0.85rem;">
     <div>
       <label class="kc-label">Search</label>
       <input type="text" name="q" value="{{ search }}" class="kc-input" placeholder="Crop, farmer, city...">
@@ -29,15 +29,6 @@
         <option value="pending" {% if approval_filter == 'pending' %}selected{% endif %}>⏳ Pending Approval</option>
         <option value="approved" {% if approval_filter == 'approved' %}selected{% endif %}>✓ Approved</option>
         <option value="flagged" {% if approval_filter == 'flagged' %}selected{% endif %}>🚫 Flagged</option>
-      </select>
-    </div>
-    <div>
-      <label class="kc-label">Category</label>
-      <select name="category" class="kc-input">
-        <option value="">All Categories</option>
-        {% for cat in categories %}
-          <option value="{{ cat.id }}" {% if category_id == cat.id|stringformat:'s' %}selected{% endif %}>{{ cat.icon }} {{ cat.name }}</option>
-        {% endfor %}
       </select>
     </div>
     <div style="display:flex; gap:0.5rem;">
@@ -54,7 +45,6 @@
         <tr>
           <th>Listing</th>
           <th>Farmer</th>
-          <th>Category</th>
           <th>Price &amp; Stock</th>
           <th>Approval &amp; Status</th>
           <th>Actions</th>
@@ -68,7 +58,6 @@
               <div class="kc-muted" style="font-size:0.78rem;">{{ item.quality_grade }} • {{ item.orders_count }} orders</div>
             </td>
             <td>{{ item.farmer.display_name }} <div class="kc-muted" style="font-size:0.78rem;">@{{ item.farmer.username }}</div></td>
-            <td>{{ item.category.icon }} {{ item.category.name }}</td>
             <td>₹{{ item.price_per_unit }}/{{ item.unit }} <div class="kc-muted" style="font-size:0.78rem;">{{ item.available_quantity }} left</div></td>
             <td>
               <div style="display:flex; gap:0.35rem; flex-wrap:wrap;">
@@ -107,7 +96,7 @@
             </td>
           </tr>
         {% empty %}
-          <tr><td colspan="6" class="kc-muted">No listings match your filter.</td></tr>
+          <tr><td colspan="5" class="kc-muted">No listings match your filter.</td></tr>
         {% endfor %}
       </tbody>
     </table>

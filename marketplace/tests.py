@@ -1,5 +1,4 @@
 from decimal import Decimal
-from io import StringIO
 
 from django.core.management import call_command, CommandError
 from django.test import SimpleTestCase, TestCase
@@ -7,20 +6,6 @@ from django.urls import reverse
 
 from accounts.models import User
 from marketplace.models import ActivityLog, Category, Complaint, Inquiry, Order, ProduceListing
-
-
-PARENT_CATEGORY_NAMES = (
-    'Vegetables',
-    'Fruits',
-    'Grains & Cereals',
-    'Dry Fruits & Nuts',
-    'Pulses & Legumes',
-    'Spices & Herbs',
-    'Oilseeds',
-    'Dairy Products',
-    'Flowers',
-    'Other Agricultural Produce',
-)
 
 
 class LocalMediaMigrationTests(SimpleTestCase):
@@ -36,74 +21,6 @@ class HealthEndpointTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, b'ok')
         self.assertEqual(response['Content-Type'], 'text/plain')
-
-
-class ProduceCategorySeedCommandTests(TestCase):
-    def test_seed_is_idempotent_non_destructive_and_creates_categories_only(self):
-        existing_parent = Category.objects.create(
-            name='Vegetables',
-            icon='🌿',
-            description='Preserve existing parent category data',
-        )
-        legacy_category = Category.objects.create(
-            name='Tomato',
-            icon='🍅',
-            description='Preserve legacy category data',
-        )
-        farmer = User.objects.create_user(
-            username='legacy_farmer',
-            email='legacy_farmer@test.com',
-            password='password123',
-            role=User.Role.FARMER,
-        )
-        legacy_listing = ProduceListing.objects.create(
-            farmer=farmer,
-            category=legacy_category,
-            title='Legacy tomato listing',
-            description='Existing listing stays associated with its category.',
-            price_per_unit=Decimal('25.00'),
-            available_quantity=Decimal('100.00'),
-            min_order_quantity=Decimal('10.00'),
-            is_approved=False,
-        )
-        output = StringIO()
-
-        call_command('seed_produce_categories', stdout=output)
-        self.assertIn('Dry run', output.getvalue())
-        self.assertEqual(Category.objects.count(), 2)
-        self.assertEqual(ProduceListing.objects.count(), 1)
-        self.assertEqual(User.objects.count(), 1)
-
-        call_command('seed_produce_categories', apply=True, stdout=StringIO())
-        self.assertEqual(
-            set(Category.objects.filter(name__in=PARENT_CATEGORY_NAMES).values_list('name', flat=True)),
-            set(PARENT_CATEGORY_NAMES),
-        )
-        self.assertEqual(Category.objects.count(), 11)
-        self.assertEqual(Category.objects.filter(name__iexact='Tomato').count(), 1)
-        self.assertTrue(Category.objects.filter(name='Tomato').exists())
-        self.assertEqual(legacy_listing.category_id, legacy_category.pk)
-
-        existing_parent.refresh_from_db()
-        self.assertEqual(existing_parent.icon, '🌿')
-        self.assertEqual(
-            existing_parent.description,
-            'Preserve existing parent category data',
-        )
-        legacy_category.refresh_from_db()
-        self.assertEqual(legacy_category.icon, '🍅')
-        self.assertEqual(legacy_category.description, 'Preserve legacy category data')
-        legacy_listing.refresh_from_db()
-        self.assertEqual(legacy_listing.category_id, legacy_category.pk)
-        self.assertFalse(legacy_listing.is_approved)
-
-        self.assertEqual(ProduceListing.objects.count(), 1)
-        self.assertEqual(User.objects.count(), 1)
-
-        call_command('seed_produce_categories', apply=True, stdout=StringIO())
-        self.assertEqual(Category.objects.count(), 11)
-        self.assertEqual(ProduceListing.objects.count(), 1)
-        self.assertEqual(User.objects.count(), 1)
 
 
 class KisanConnectFlowTests(TestCase):
@@ -284,48 +201,47 @@ class KisanConnectFlowTests(TestCase):
             self.assertEqual(self.client.get(url).status_code, 200)
         self.client.logout()
 
-        # Admin pages + Category CRUD
+        # Admin pages
         self.client.login(username='admin_user', password='password123')
         for url in [
             reverse('marketplace:admin_dashboard'),
             reverse('marketplace:admin_users'),
             reverse('marketplace:admin_listings'),
-            reverse('marketplace:admin_categories'),
             reverse('marketplace:admin_inquiries'),
             reverse('marketplace:admin_complaints'),
         ]:
             self.assertEqual(self.client.get(url).status_code, 200)
 
-        cat_res = self.client.post(
-            reverse('marketplace:admin_categories'),
-            {'name': 'Spices', 'icon': '🌶️', 'description': 'Fresh spices', 'is_active': True},
-            follow=True,
-        )
-        self.assertEqual(cat_res.status_code, 200)
-        self.assertTrue(Category.objects.filter(name='Spices').exists())
+    def test_legacy_category_urls_redirect_without_changing_category_data(self):
+        category_count = Category.objects.count()
+        self.client.force_login(self.admin)
 
-    def test_produce_category_options_are_flat_required_and_save_parent_category(self):
-        call_command('seed_produce_categories', apply=True, stdout=StringIO())
-        tomato = Category.objects.create(name='Tomato', icon='🍅')
-        Category.objects.create(name='Wheat', icon='🌾')
-        Category.objects.create(name='Almonds', icon='🥜')
-        vegetables = Category.objects.get(name='Vegetables')
+        for url in [
+            reverse('marketplace:admin_categories'),
+            reverse('marketplace:admin_category_action', args=[str(self.category.pk)]),
+        ]:
+            with self.subTest(url=url):
+                response = self.client.get(url)
+                self.assertRedirects(response, reverse('marketplace:admin_dashboard'))
+
+        response = self.client.post(
+            reverse('marketplace:admin_categories'),
+            {'name': 'New category'},
+        )
+        self.assertRedirects(response, reverse('marketplace:admin_dashboard'))
+        self.assertEqual(Category.objects.count(), category_count)
+
+    def test_new_listing_form_saves_without_category(self):
         self.client.force_login(self.farmer)
 
         form_response = self.client.get(reverse('marketplace:listing_create'))
-        category_field = form_response.context['form'].fields['category']
-        category_labels = [label for _value, label in category_field.choices]
-        self.assertEqual(category_labels, ['Select a category', *PARENT_CATEGORY_NAMES])
-        self.assertNotContains(form_response, '<optgroup')
-        self.assertTrue(category_field.required)
-        self.assertTrue(category_field.widget.attrs['required'])
-        self.assertFalse(
-            {'Tomato', 'Wheat', 'Almonds', 'Potato', 'Mango'}.intersection(category_labels)
-        )
+        self.assertEqual(form_response.status_code, 200)
+        self.assertNotIn('category', form_response.context['form'].fields)
+        self.assertNotContains(form_response, 'Category *')
 
         listing_data = {
-            'title': 'Category-less listing',
-            'description': 'A listing without a selected category.',
+            'title': 'Uncategorized listing',
+            'description': 'A listing without a category.',
             'price_per_unit': '25.00',
             'unit': ProduceListing.Unit.KG,
             'available_quantity': '100.00',
@@ -334,35 +250,13 @@ class KisanConnectFlowTests(TestCase):
             'location': 'Ludhiana, Punjab',
             'status': ProduceListing.Status.ACTIVE,
         }
-        invalid_response = self.client.post(reverse('marketplace:listing_create'), listing_data)
-        self.assertEqual(invalid_response.status_code, 200)
-        self.assertContains(invalid_response, 'This field is required.')
-        self.assertEqual(ProduceListing.objects.filter(title='Category-less listing').count(), 0)
+        response = self.client.post(reverse('marketplace:listing_create'), listing_data)
+        self.assertRedirects(response, reverse('marketplace:farmer_dashboard'))
+        listing = ProduceListing.objects.get(title='Uncategorized listing')
+        self.assertIsNone(listing.category_id)
+        self.assertFalse(listing.is_approved)
 
-        legacy_category_response = self.client.post(
-            reverse('marketplace:listing_create'),
-            {**listing_data, 'category': str(tomato.pk), 'title': 'Legacy category listing'},
-        )
-        self.assertEqual(legacy_category_response.status_code, 200)
-        self.assertTrue(legacy_category_response.context['form'].errors['category'])
-        self.assertEqual(ProduceListing.objects.filter(title='Legacy category listing').count(), 0)
-
-        valid_response = self.client.post(
-            reverse('marketplace:listing_create'),
-            {
-                **listing_data,
-                'category': str(vegetables.pk),
-                'title': 'Tomatoes with selected parent category',
-                'description': 'Fresh tomatoes assigned to the vegetables parent category.',
-            },
-        )
-        self.assertEqual(valid_response.status_code, 302)
-        saved_listing = ProduceListing.objects.get(title='Tomatoes with selected parent category')
-        self.assertEqual(saved_listing.category, vegetables)
-        self.assertFalse(saved_listing.is_approved)
-
-    def test_legacy_listing_category_is_preserved_and_explained_on_edit(self):
-        call_command('seed_produce_categories', apply=True, stdout=StringIO())
+    def test_editing_legacy_listing_does_not_require_or_remove_category(self):
         self.client.force_login(self.farmer)
 
         response = self.client.get(
@@ -370,22 +264,80 @@ class KisanConnectFlowTests(TestCase):
         )
 
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, 'legacy category')
-        self.assertContains(response, 'Grains')
-        self.assertEqual(response.context['form'].legacy_category_name, 'Grains')
-        self.assertEqual(self.listing.category.name, 'Grains')
-        category_labels = [
-            label
-            for _value, label in response.context['form'].fields['category'].choices
-        ]
-        self.assertEqual(category_labels, ['Select a category', *PARENT_CATEGORY_NAMES])
+        self.assertNotIn('category', response.context['form'].fields)
+        self.assertNotContains(response, 'Category *')
+        self.assertEqual(self.listing.category, self.category)
+        edit_response = self.client.post(
+            reverse('marketplace:listing_edit', args=[self.listing.pk]),
+            {
+                'title': self.listing.title,
+                'description': self.listing.description,
+                'price_per_unit': str(self.listing.price_per_unit),
+                'unit': self.listing.unit,
+                'available_quantity': str(self.listing.available_quantity),
+                'min_order_quantity': str(self.listing.min_order_quantity),
+                'quality_grade': self.listing.quality_grade,
+                'harvest_date': '',
+                'location': self.listing.location,
+                'status': self.listing.status,
+            },
+        )
+
+        self.assertEqual(edit_response.status_code, 302)
+        self.listing.refresh_from_db()
+        self.assertEqual(self.listing.category, self.category)
+        self.assertEqual(self.listing.title, 'Organic Wheat')
+        self.assertTrue(self.listing.is_approved)
+
+    def test_null_category_listing_browses_and_can_be_ordered(self):
+        listing = ProduceListing.objects.create(
+            farmer=self.farmer,
+            category=None,
+            title='Fresh Rice',
+            description='New rice listing.',
+            price_per_unit=Decimal('30.00'),
+            available_quantity=Decimal('50.00'),
+            min_order_quantity=Decimal('5.00'),
+            is_approved=True,
+        )
+
+        marketplace_response = self.client.get(
+            reverse('marketplace:marketplace_list') + '?category=legacy-category'
+        )
+        self.assertEqual(marketplace_response.status_code, 200)
+        self.assertContains(marketplace_response, listing.title)
+        self.assertContains(marketplace_response, self.listing.title)
+        self.assertNotContains(marketplace_response, 'Category')
+
+        detail_response = self.client.get(
+            reverse('marketplace:listing_detail', args=[listing.pk])
+        )
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertContains(detail_response, listing.title)
+        self.assertTrue(listing.is_orderable)
+
+        buyer = User.objects.create_user(
+            username='buyer_without_category',
+            email='buyer_without_category@test.com',
+            password='password123',
+            role=User.Role.BUYER,
+        )
+        self.client.force_login(buyer)
+        order_response = self.client.post(
+            reverse('marketplace:place_order', args=[listing.pk]),
+            {'quantity': '5', 'delivery_address': 'Market Road'},
+        )
+        self.assertRedirects(
+            order_response,
+            reverse('marketplace:order_detail', args=[Order.objects.get(buyer=buyer).pk]),
+        )
+        self.assertEqual(Order.objects.get(buyer=buyer).listing, listing)
 
     def test_django_admin_changelists_render_for_object_id_models(self):
         self.client.force_login(self.admin)
 
         for url in [
             reverse('admin:accounts_user_changelist'),
-            reverse('admin:marketplace_category_changelist'),
             reverse('admin:marketplace_producelisting_changelist'),
             reverse('admin:marketplace_order_changelist'),
         ]:

@@ -15,7 +15,6 @@ from django.views.decorators.http import require_POST
 from accounts.decorators import role_required
 from accounts.models import User
 from .forms import (
-    CategoryForm,
     ComplaintCreateForm,
     ComplaintResolutionForm,
     InquiryCreateForm,
@@ -25,7 +24,6 @@ from .forms import (
 )
 from .models import (
     ActivityLog,
-    Category,
     Complaint,
     Inquiry,
     Order,
@@ -35,18 +33,11 @@ from .models import (
 
 
 def home_view(request):
-    categories = Category.objects.filter(is_active=True).annotate(
-        listing_count=Count(
-            'listings',
-            filter=Q(listings__status=ProduceListing.Status.ACTIVE, listings__is_approved=True),
-        )
-    )[:8]
     featured_listings = (
-        ProduceListing.objects.select_related('farmer', 'category')
+        ProduceListing.objects.select_related('farmer')
         .filter(
             status=ProduceListing.Status.ACTIVE,
             is_approved=True,
-            category__is_active=True,
             available_quantity__gt=0,
         )[:6]
     )
@@ -62,7 +53,6 @@ def home_view(request):
         request,
         'home.html',
         {
-            'categories': categories,
             'featured_listings': featured_listings,
             'stats': stats,
         },
@@ -80,15 +70,13 @@ def dashboard_redirect_view(request):
 
 
 def marketplace_list_view(request):
-    listings = ProduceListing.objects.select_related('farmer', 'category').filter(
+    listings = ProduceListing.objects.select_related('farmer').filter(
         status=ProduceListing.Status.ACTIVE,
         is_approved=True,
-        category__is_active=True,
         available_quantity__gt=0,
     )
 
     query = request.GET.get('q', '').strip()
-    category_slug = request.GET.get('category', '').strip()
     grade = request.GET.get('grade', '').strip()
     max_price = request.GET.get('max_price', '').strip()
     sort = request.GET.get('sort', 'newest')
@@ -101,8 +89,6 @@ def marketplace_list_view(request):
             | Q(farmer__organization_name__icontains=query)
             | Q(farmer__first_name__icontains=query)
         )
-    if category_slug:
-        listings = listings.filter(category__slug=category_slug)
     if grade:
         listings = listings.filter(quality_grade=grade)
     if max_price:
@@ -118,17 +104,14 @@ def marketplace_list_view(request):
     else:
         listings = listings.order_by('-created_at')
 
-    categories = Category.objects.filter(is_active=True)
     return render(
         request,
         'marketplace/marketplace.html',
         {
             'listings': listings,
-            'categories': categories,
             'grades': ProduceListing.Grade.choices,
             'filters': {
                 'q': query,
-                'category': category_slug,
                 'grade': grade,
                 'max_price': max_price,
                 'sort': sort,
@@ -139,7 +122,7 @@ def marketplace_list_view(request):
 
 def listing_detail_view(request, pk):
     listing = get_object_or_404(
-        ProduceListing.objects.select_related('farmer', 'category'),
+        ProduceListing.objects.select_related('farmer'),
         pk=pk,
     )
     if not listing.is_approved and (
@@ -157,17 +140,6 @@ def listing_detail_view(request, pk):
 
     order_form = OrderCreateForm(listing=listing, initial=initial_order)
     inquiry_form = InquiryCreateForm()
-    related_listings = (
-        ProduceListing.objects.select_related('farmer', 'category')
-        .filter(
-            category=listing.category,
-            status=ProduceListing.Status.ACTIVE,
-            is_approved=True,
-            available_quantity__gt=0,
-        )
-        .exclude(pk=listing.pk)[:3]
-    )
-
     return render(
         request,
         'marketplace/listing_detail.html',
@@ -175,7 +147,6 @@ def listing_detail_view(request, pk):
             'listing': listing,
             'order_form': order_form,
             'inquiry_form': inquiry_form,
-            'related_listings': related_listings,
         },
     )
 
@@ -187,7 +158,7 @@ def listing_detail_view(request, pk):
 @role_required('farmer')
 def farmer_dashboard_view(request):
     farmer = request.user
-    listings = ProduceListing.objects.select_related('category').filter(farmer=farmer)
+    listings = ProduceListing.objects.filter(farmer=farmer)
     orders = Order.objects.select_related('buyer', 'listing').filter(farmer=farmer)
     inquiries = Inquiry.objects.select_related('buyer', 'listing').filter(farmer=farmer)
     complaints = Complaint.objects.select_related('related_order').filter(submitted_by=farmer)
@@ -246,6 +217,7 @@ def listing_create_view(request):
         if form.is_valid():
             listing = form.save(commit=False)
             listing.farmer = request.user
+            listing.category = None
             listing.is_approved = False
             listing.save()
             ActivityLog.record(
@@ -396,7 +368,7 @@ def farmer_inquiry_reply_view(request, pk):
 @role_required('buyer')
 def buyer_dashboard_view(request):
     buyer = request.user
-    orders = Order.objects.select_related('farmer', 'listing', 'listing__category').filter(buyer=buyer)
+    orders = Order.objects.select_related('farmer', 'listing').filter(buyer=buyer)
     inquiries = Inquiry.objects.select_related('farmer', 'listing').filter(buyer=buyer)
     complaints = Complaint.objects.select_related('related_order').filter(submitted_by=buyer)
 
@@ -422,10 +394,9 @@ def buyer_dashboard_view(request):
         'inquiries_count': inquiries.count(),
     }
 
-    quick_listings = ProduceListing.objects.select_related('farmer', 'category').filter(
+    quick_listings = ProduceListing.objects.select_related('farmer').filter(
         status=ProduceListing.Status.ACTIVE,
         is_approved=True,
-        category__is_active=True,
         available_quantity__gt=0,
     )[:4]
     complaint_form = ComplaintCreateForm(user=buyer)
@@ -583,7 +554,7 @@ def send_inquiry_view(request, listing_id):
 @login_required
 def order_detail_view(request, pk):
     order = get_object_or_404(
-        Order.objects.select_related('buyer', 'farmer', 'listing', 'listing__category'),
+        Order.objects.select_related('buyer', 'farmer', 'listing'),
         pk=pk,
     )
     if not (
@@ -655,15 +626,6 @@ def _build_admin_analytics():
         for status_key, _ in Order.Status.choices
     }
 
-    category_stats = list(
-        Category.objects.annotate(
-            listing_total=Count('listings', distinct=True),
-            order_total=Count('listings__orders', distinct=True),
-        )
-        .values('name', 'icon', 'listing_total', 'order_total')
-        .order_by('-listing_total', 'name')
-    )
-
     today = timezone.localdate()
     start_date = today - timedelta(days=6)
     date_labels = [(start_date + timedelta(days=i)) for i in range(7)]
@@ -686,9 +648,6 @@ def _build_admin_analytics():
     chart_payload = {
         'statusLabels': [label for _, label in Order.Status.choices],
         'statusValues': [status_counts[key] for key, _ in Order.Status.choices],
-        'categoryLabels': [c['name'] for c in category_stats],
-        'categoryListings': [c['listing_total'] for c in category_stats],
-        'categoryOrders': [c['order_total'] for c in category_stats],
         'trendLabels': [d.strftime('%b %d') for d in date_labels],
         'trendOrders': [orders_by_day.get(d, 0) for d in date_labels],
         'trendUsers': [users_by_day.get(d, 0) for d in date_labels],
@@ -701,7 +660,6 @@ def _build_admin_analytics():
         'admins_count': admins_count,
         'total_listings': listings_qs.count(),
         'active_listings': listings_qs.filter(status=ProduceListing.Status.ACTIVE, is_approved=True).count(),
-        'total_categories': Category.objects.count(),
         'total_orders': orders_qs.count(),
         'gmv': float(gmv),
         'status_counts': status_counts,
@@ -712,12 +670,12 @@ def _build_admin_analytics():
         ).count(),
         'total_complaints': complaints_qs.count(),
     }
-    return summary, chart_payload, category_stats
+    return summary, chart_payload
 
 
 @role_required('admin')
 def admin_dashboard_view(request):
-    summary, chart_payload, category_stats = _build_admin_analytics()
+    summary, chart_payload = _build_admin_analytics()
     recent_activities = ActivityLog.objects.select_related('actor')[:15]
     recent_orders = Order.objects.select_related('buyer', 'farmer', 'listing')[:8]
     recent_users = User.objects.order_by('-date_joined')[:6]
@@ -728,7 +686,6 @@ def admin_dashboard_view(request):
         {
             'summary': summary,
             'chart_json': json.dumps(chart_payload),
-            'category_stats': category_stats,
             'recent_activities': recent_activities,
             'recent_orders': recent_orders,
             'recent_users': recent_users,
@@ -738,7 +695,7 @@ def admin_dashboard_view(request):
 
 @role_required('admin')
 def admin_live_stats_api(request):
-    summary, _, _ = _build_admin_analytics()
+    summary, _ = _build_admin_analytics()
     activities = [
         {
             'title': a.title,
@@ -843,10 +800,9 @@ def admin_user_toggle_view(request, pk):
 def admin_listings_view(request):
     status_filter = request.GET.get('status', '').strip()
     approval_filter = request.GET.get('approval', '').strip()
-    category_id = request.GET.get('category', '').strip()
     search = request.GET.get('q', '').strip()
 
-    listings = ProduceListing.objects.select_related('farmer', 'category').annotate(
+    listings = ProduceListing.objects.select_related('farmer').annotate(
         orders_count=Count('orders', distinct=True)
     )
     if status_filter:
@@ -857,8 +813,6 @@ def admin_listings_view(request):
         listings = listings.filter(is_approved=True).exclude(status=ProduceListing.Status.FLAGGED)
     elif approval_filter == 'flagged':
         listings = listings.filter(status=ProduceListing.Status.FLAGGED)
-    if category_id:
-        listings = listings.filter(category_id=category_id)
     if search:
         listings = listings.filter(
             Q(title__icontains=search)
@@ -875,11 +829,9 @@ def admin_listings_view(request):
         'marketplace/admin_listings.html',
         {
             'listings': listings.order_by('is_approved', '-created_at'),
-            'categories': Category.objects.all(),
             'status_choices': ProduceListing.Status.choices,
             'status_filter': status_filter,
             'approval_filter': approval_filter,
-            'category_id': category_id,
             'search': search,
             'pending_approval_count': pending_approval_count,
         },
@@ -924,57 +876,12 @@ def admin_listing_action_view(request, pk):
 
 @role_required('admin')
 def admin_categories_view(request):
-    edit_id = request.GET.get('edit')
-    edit_instance = get_object_or_404(Category, pk=edit_id) if edit_id else None
-
-    if request.method == 'POST':
-        target_id = request.POST.get('category_id')
-        instance = get_object_or_404(Category, pk=target_id) if target_id else None
-        form = CategoryForm(request.POST, instance=instance)
-        if form.is_valid():
-            cat = form.save()
-            ActivityLog.record(
-                action_type=ActivityLog.ActionType.ADMIN,
-                actor=request.user,
-                title=f'Category saved: {cat.name}',
-            )
-            messages.success(request, f'Category "{cat.name}" saved!')
-            return redirect('marketplace:admin_categories')
-    else:
-        form = CategoryForm(instance=edit_instance)
-
-    categories = Category.objects.annotate(listings_count=Count('listings', distinct=True)).order_by('name')
-    return render(
-        request,
-        'marketplace/admin_categories.html',
-        {
-            'form': form,
-            'edit_instance': edit_instance,
-            'categories': categories,
-        },
-    )
+    return redirect('marketplace:admin_dashboard')
 
 
 @role_required('admin')
-@require_POST
 def admin_category_action_view(request, pk):
-    cat = get_object_or_404(Category, pk=pk)
-    action = request.POST.get('action')
-    if action == 'toggle':
-        cat.is_active = not cat.is_active
-        cat.save()
-        messages.success(request, f'Category "{cat.name}" {"enabled" if cat.is_active else "disabled"}.')
-    elif action == 'delete':
-        if cat.listings.exists():
-            messages.error(
-                request,
-                f'Cannot delete "{cat.name}" because {cat.listings.count()} listings use it. Disable it instead.',
-            )
-        else:
-            name = cat.name
-            cat.delete()
-            messages.success(request, f'Category "{name}" deleted.')
-    return redirect('marketplace:admin_categories')
+    return redirect('marketplace:admin_dashboard')
 
 
 @role_required('admin')

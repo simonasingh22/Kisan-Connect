@@ -25,7 +25,7 @@ class RegistrationForm(StyledFormMixin, UserCreationForm):
     PUBLIC_ROLE_CHOICES = [
         (User.Role.BUYER, 'Buyer — Browse, inquire & order farm produce'),
         (User.Role.FARMER, 'Farmer (Seller) — List & sell produce directly'),
-        (User.Role.ADMIN, 'Admin — Manage users, listings, categories & analytics'),
+        (User.Role.ADMIN, 'Admin — Manage users, listings & analytics'),
     ]
 
     role = forms.ChoiceField(

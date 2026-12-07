@@ -1,27 +1,16 @@
 from django.contrib import admin
 from .models import (
     ActivityLog,
-    Category,
     Complaint,
     Inquiry,
     Order,
     OrderStatusHistory,
     ProduceListing,
 )
-
-
-@admin.register(Category)
-class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('name', 'icon', 'is_active', 'created_at')
-    list_filter = ('is_active',)
-    search_fields = ('name',)
-    prepopulated_fields = {'slug': ('name',)}
-
-
 @admin.register(ProduceListing)
 class ProduceListingAdmin(admin.ModelAdmin):
-    list_display = ('title', 'farmer', 'category', 'price_per_unit', 'unit', 'available_quantity', 'status', 'is_approved')
-    list_filter = ('status', 'is_approved', 'category', 'quality_grade')
+    list_display = ('title', 'farmer', 'price_per_unit', 'unit', 'available_quantity', 'status', 'is_approved')
+    list_filter = ('status', 'is_approved', 'quality_grade')
     search_fields = ('title', 'farmer__username', 'location')
 
 

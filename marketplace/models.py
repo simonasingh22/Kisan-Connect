@@ -65,6 +65,8 @@ class ProduceListing(models.Model):
     category = models.ForeignKey(
         Category,
         on_delete=models.PROTECT,
+        null=True,
+        blank=True,
         related_name='listings',
     )
     title = models.CharField(max_length=140)
@@ -114,7 +116,7 @@ class ProduceListing(models.Model):
             self.is_approved
             and self.status == self.Status.ACTIVE
             and self.available_quantity > 0
-            and self.category.is_active
+            and (self.category_id is None or self.category.is_active)
         )
 
     def __str__(self) -> str:

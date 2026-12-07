@@ -34,6 +34,7 @@ urlpatterns = [
     path('admin-panel/users/<str:pk>/toggle/', views.admin_user_toggle_view, name='admin_user_toggle'),
     path('admin-panel/listings/', views.admin_listings_view, name='admin_listings'),
     path('admin-panel/listings/<str:pk>/action/', views.admin_listing_action_view, name='admin_listing_action'),
+    # Retain legacy category URLs as redirects for saved links.
     path('admin-panel/categories/', views.admin_categories_view, name='admin_categories'),
     path('admin-panel/categories/<str:pk>/action/', views.admin_category_action_view, name='admin_category_action'),
     path('admin-panel/inquiries/', views.admin_inquiries_view, name='admin_inquiries'),

@@ -14,23 +14,10 @@
   <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
 
-    <div class="kc-grid kc-grid-2">
-      <div class="kc-form-group">
-        <label class="kc-label">Produce Title *</label>
-        {{ form.title }}
-        {% if form.title.errors %}<div class="kc-error">{{ form.title.errors.0 }}</div>{% endif %}
-      </div>
-      <div class="kc-form-group">
-        <label class="kc-label">Category *</label>
-        {{ form.category }}
-        {% if form.legacy_category_name %}
-          <div class="kc-help">
-            This listing currently uses the legacy category "{{ form.legacy_category_name }}".
-            Choose a parent category to reclassify it; the existing listing is unchanged until you save.
-          </div>
-        {% endif %}
-        {% if form.category.errors %}<div class="kc-error">{{ form.category.errors.0 }}</div>{% endif %}
-      </div>
+    <div class="kc-form-group">
+      <label class="kc-label">Produce Title *</label>
+      {{ form.title }}
+      {% if form.title.errors %}<div class="kc-error">{{ form.title.errors.0 }}</div>{% endif %}
     </div>
 
     <div class="kc-form-group">

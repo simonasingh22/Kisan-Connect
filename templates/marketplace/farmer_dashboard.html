@@ -139,7 +139,6 @@
         <thead>
           <tr>
             <th>Produce</th>
-            <th>Category</th>
             <th>Price</th>
             <th>Stock</th>
             <th>Status</th>
@@ -153,7 +152,6 @@
                 <a href="{% url 'marketplace:listing_detail' item.pk %}" style="font-weight:700;">{{ item.title }}</a>
                 <div class="kc-muted" style="font-size:0.78rem;">{{ item.quality_grade }}</div>
               </td>
-              <td>{{ item.category.icon }} {{ item.category.name }}</td>
               <td>₹{{ item.price_per_unit }} / {{ item.unit }}</td>
               <td>{{ item.available_quantity }} {{ item.unit }}</td>
               <td>

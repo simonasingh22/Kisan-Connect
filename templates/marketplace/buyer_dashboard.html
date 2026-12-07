@@ -195,7 +195,6 @@
   <div class="kc-grid kc-grid-4">
     {% for item in quick_listings %}
       <div class="kc-card" style="background:var(--bg); padding:0.9rem;">
-        <span class="kc-badge kc-badge-primary" style="margin-bottom:0.4rem;">{{ item.category.icon }} {{ item.category.name }}</span>
         <div style="font-weight:700; margin-bottom:0.2rem;">{{ item.title }}</div>
         <div class="kc-muted" style="font-size:0.82rem; margin-bottom:0.6rem;">₹{{ item.price_per_unit }}/{{ item.unit }} • {{ item.available_quantity }} left</div>
         <a href="{% url 'marketplace:listing_detail' item.pk %}" class="kc-btn kc-btn-primary kc-btn-sm" style="width:100%;">Order Now</a>

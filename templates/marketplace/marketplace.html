@@ -13,19 +13,10 @@
 </div>
 
 <div class="kc-card" style="margin-bottom:1.4rem;">
-  <form method="get" class="kc-grid kc-grid-4" style="align-items:end; gap:0.85rem;">
+  <form method="get" class="kc-grid kc-grid-3" style="align-items:end; gap:0.85rem;">
     <div>
       <label class="kc-label">Search Produce or Location</label>
       <input type="text" name="q" value="{{ filters.q }}" class="kc-input" placeholder="Wheat, Onion, Nashik...">
-    </div>
-    <div>
-      <label class="kc-label">Category</label>
-      <select name="category" class="kc-input">
-        <option value="">All Categories</option>
-        {% for cat in categories %}
-          <option value="{{ cat.slug }}" {% if filters.category == cat.slug %}selected{% endif %}>{{ cat.icon }} {{ cat.name }}</option>
-        {% endfor %}
-      </select>
     </div>
     <div>
       <label class="kc-label">Quality Grade</label>
@@ -58,13 +49,12 @@
           {% if item.image %}
             <img src="{{ item.image.url }}" alt="{{ item.title }}">
           {% else %}
-            <div class="kc-listing-fallback">{{ item.category.icon }}</div>
+            <div class="kc-listing-fallback">🌾</div>
           {% endif %}
           <span class="kc-listing-grade">{{ item.quality_grade }}</span>
         </div>
         <div class="kc-listing-body">
           <div style="display:flex; justify-content:space-between; align-items:center; gap:0.5rem;">
-            <span class="kc-badge kc-badge-primary">{{ item.category.icon }} {{ item.category.name }}</span>
             <span class="kc-listing-meta">{{ item.available_quantity }} {{ item.unit }} avail.</span>
           </div>
           <h3 style="margin:0.15rem 0; font-size:1.05rem;">{{ item.title }}</h3>
@@ -82,7 +72,7 @@
   <div class="kc-card" style="text-align:center; padding:3rem 1.5rem;">
     <div style="font-size:2.5rem; margin-bottom:0.5rem;">🌾</div>
     <h3 style="margin:0 0 0.4rem;">No produce matches those filters</h3>
-    <p class="kc-muted" style="margin:0 0 1rem;">Try clearing your search or choosing another category.</p>
+    <p class="kc-muted" style="margin:0 0 1rem;">Try clearing your search or adjusting the price or grade filters.</p>
     <a href="{% url 'marketplace:marketplace_list' %}" class="kc-btn kc-btn-outline">Reset Filters</a>
   </div>
 {% endif %}

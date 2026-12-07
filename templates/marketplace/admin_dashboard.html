@@ -9,7 +9,7 @@
 <div class="kc-page-header">
   <div>
     <h1>🛡️ Admin Command Center &amp; Analytics</h1>
-    <p>Real-time oversight of Users, Listings, Categories, Inquiries, Complaints &amp; Order Flow</p>
+    <p>Real-time oversight of Users, Listings, Inquiries, Complaints &amp; Order Flow</p>
   </div>
   <div style="display:flex; align-items:center; gap:0.6rem;">
     <span class="kc-badge kc-badge-success" id="kc-live-indicator">● Live Sync Active</span>
@@ -29,7 +29,7 @@
   <div class="kc-stat-card">
     <span class="kc-stat-label">Active Listings</span>
     <span class="kc-stat-value" id="stat-active-listings">{{ summary.active_listings }}</span>
-    <span class="kc-stat-sub">{{ summary.total_listings }} total across {{ summary.total_categories }} categories</span>
+    <span class="kc-stat-sub">{{ summary.total_listings }} total listings</span>
   </div>
   <div class="kc-stat-card">
     <span class="kc-stat-label">Total Orders &amp; GMV</span>
@@ -70,14 +70,10 @@
 </section>
 
 <!-- Charts Row -->
-<section class="kc-grid kc-grid-3" style="margin-bottom:1.4rem;">
+<section class="kc-grid kc-grid-2" style="margin-bottom:1.4rem;">
   <div class="kc-card">
     <h3 class="kc-card-title" style="margin-bottom:0.8rem;">Orders by Status</h3>
     <canvas id="kcStatusChart" height="220"></canvas>
-  </div>
-  <div class="kc-card">
-    <h3 class="kc-card-title" style="margin-bottom:0.8rem;">Listings by Category</h3>
-    <canvas id="kcCategoryChart" height="220"></canvas>
   </div>
   <div class="kc-card">
     <h3 class="kc-card-title" style="margin-bottom:0.8rem;">7-Day Registrations &amp; Orders</h3>
@@ -202,37 +198,6 @@
           },
           options: {
             plugins: { legend: { labels: { color: textColor, boxWidth: 12 } } }
-          }
-        }));
-      }
-
-      const catCtx = document.getElementById('kcCategoryChart');
-      if (catCtx) {
-        charts.push(new Chart(catCtx, {
-          type: 'bar',
-          data: {
-            labels: chartData.categoryLabels,
-            datasets: [
-              {
-                label: 'Listings',
-                data: chartData.categoryListings,
-                backgroundColor: '#16a34a',
-                borderRadius: 6
-              },
-              {
-                label: 'Orders',
-                data: chartData.categoryOrders,
-                backgroundColor: '#d97706',
-                borderRadius: 6
-              }
-            ]
-          },
-          options: {
-            scales: {
-              x: { ticks: { color: textColor }, grid: { color: gridColor } },
-              y: { beginAtZero: true, ticks: { color: textColor, precision: 0 }, grid: { color: gridColor } }
-            },
-            plugins: { legend: { labels: { color: textColor } } }
           }
         }));
       }

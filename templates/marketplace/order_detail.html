@@ -41,7 +41,6 @@
     <h3 class="kc-card-title" style="margin-bottom:0.85rem;">Order Summary</h3>
     <div style="display:grid; gap:0.6rem; font-size:0.93rem;">
       <div><strong>Produce:</strong> <a href="{% url 'marketplace:listing_detail' order.listing.pk %}">{{ order.listing.title }}</a></div>
-      <div><strong>Category:</strong> {{ order.listing.category.icon }} {{ order.listing.category.name }}</div>
       <div><strong>Quantity:</strong> {{ order.quantity }} {{ order.listing.unit }}</div>
       <div><strong>Unit Price:</strong> ₹{{ order.unit_price }} / {{ order.listing.unit }}</div>
       <div><strong>Total Amount:</strong> <span style="font-size:1.15rem; font-weight:800; color:var(--primary);">₹{{ order.total_amount }}</span></div>

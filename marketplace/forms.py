@@ -1,8 +1,7 @@
 from decimal import Decimal
 from django import forms
 from accounts.forms import StyledFormMixin
-from .category_data import PRODUCE_CATEGORIES
-from .models import Category, Complaint, Inquiry, Order, ProduceListing
+from .models import Complaint, Inquiry, Order, ProduceListing
 
 
 class ProduceListingForm(StyledFormMixin, forms.ModelForm):
@@ -14,7 +13,6 @@ class ProduceListingForm(StyledFormMixin, forms.ModelForm):
     class Meta:
         model = ProduceListing
         fields = [
-            'category',
             'title',
             'description',
             'price_per_unit',
@@ -30,27 +28,6 @@ class ProduceListingForm(StyledFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        category_field = self.fields['category']
-        category_field.required = True
-        category_field.widget.attrs['required'] = True
-
-        available_categories = []
-        for name, _icon in PRODUCE_CATEGORIES:
-            category = Category.objects.filter(name__iexact=name, is_active=True).first()
-            if category is not None:
-                available_categories.append((name, category))
-
-        category_ids = [category.pk for _, category in available_categories]
-        category_field.queryset = Category.objects.filter(pk__in=category_ids)
-        category_field.choices = [
-            ('', 'Select a category'),
-            *[(category.pk, name) for name, category in available_categories],
-        ]
-
-        self.legacy_category_name = None
-        if self.instance.pk and self.instance.category_id not in category_ids:
-            self.legacy_category_name = self.instance.category.name
-
         self._apply_widget_classes()
         self.fields['title'].widget.attrs['placeholder'] = 'e.g. Organic Sharbati Wheat / Fresh Nashik Onions'
         self.fields['description'].widget.attrs['placeholder'] = 'Describe freshness, farming practice, packaging, and pickup/delivery notes...'
@@ -148,22 +125,6 @@ class ComplaintCreateForm(StyledFormMixin, forms.ModelForm):
         self.fields['description'].widget.attrs.update({
             'rows': 3,
             'placeholder': 'Share clear details so the Kisan Connect Admin team can resolve this quickly...',
-        })
-
-
-class CategoryForm(StyledFormMixin, forms.ModelForm):
-    class Meta:
-        model = Category
-        fields = ['name', 'icon', 'description', 'is_active']
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self._apply_widget_classes()
-        self.fields['name'].widget.attrs['placeholder'] = 'e.g. Organic Vegetables'
-        self.fields['icon'].widget.attrs['placeholder'] = 'e.g. 🥬'
-        self.fields['description'].widget.attrs.update({
-            'rows': 2,
-            'placeholder': 'Short description of crops in this category...',
         })
 
 
