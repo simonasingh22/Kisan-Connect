@@ -26,15 +26,13 @@ def register_view(request):
 
     initial = {}
     role_param = request.GET.get('role')
-    if role_param in (User.Role.FARMER, User.Role.BUYER, User.Role.ADMIN):
+    if role_param in (User.Role.FARMER, User.Role.BUYER):
         initial['role'] = role_param
 
     if request.method == 'POST':
         form = RegistrationForm(request.POST)
         if form.is_valid():
             user = form.save(commit=False)
-            if user.role == User.Role.ADMIN:
-                user.is_staff = True
             user.save()
             ActivityLog.record(
                 action_type=ActivityLog.ActionType.REGISTER,
@@ -64,6 +62,8 @@ def login_view(request):
             user = form.get_user()
             login(request, user)
             messages.success(request, f'Signed in as {user.display_name} ({user.get_role_display()}).')
+            if user.is_platform_admin:
+                return redirect('marketplace:admin_dashboard')
             next_url = request.POST.get('next') or request.GET.get('next')
             if next_url:
                 return redirect(next_url)

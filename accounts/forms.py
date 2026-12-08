@@ -25,7 +25,6 @@ class RegistrationForm(StyledFormMixin, UserCreationForm):
     PUBLIC_ROLE_CHOICES = [
         (User.Role.BUYER, 'Buyer — Browse, inquire & order farm produce'),
         (User.Role.FARMER, 'Farmer (Seller) — List & sell produce directly'),
-        (User.Role.ADMIN, 'Admin — Manage users, listings & analytics'),
     ]
 
     role = forms.ChoiceField(
@@ -82,8 +81,8 @@ class RegistrationForm(StyledFormMixin, UserCreationForm):
 
     def clean_role(self):
         role = self.cleaned_data.get('role')
-        if role not in (User.Role.FARMER, User.Role.BUYER, User.Role.ADMIN):
-            raise forms.ValidationError('Please choose Buyer, Farmer (Seller), or Admin.')
+        if role not in (User.Role.FARMER, User.Role.BUYER):
+            raise forms.ValidationError('Please choose Buyer or Farmer (Seller).')
         return role
 
 

@@ -18,6 +18,10 @@ services:
         sync: false
       - key: MONGODB_DATABASE
         value: kisan_connect
+      - key: ADMIN_USERNAME
+        value: Admin
+      - key: ADMIN_PASSWORD
+        sync: false
       - key: CLOUDINARY_CLOUD_NAME
         value: zju7pwjf
       - key: CLOUDINARY_API_KEY

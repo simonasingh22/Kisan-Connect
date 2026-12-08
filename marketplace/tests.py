@@ -1,7 +1,10 @@
+import os
+from io import StringIO
 from decimal import Decimal
+from unittest.mock import patch
 
 from django.core.management import call_command, CommandError
-from django.test import SimpleTestCase, TestCase
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import User
@@ -53,6 +56,82 @@ class KisanConnectFlowTests(TestCase):
             min_order_quantity=Decimal('10.00'),
             is_approved=True,
         )
+
+    def test_registration_page_offers_only_buyer_and_farmer(self):
+        response = self.client.get(reverse('accounts:register') + '?role=admin')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'value="buyer"')
+        self.assertContains(response, 'value="farmer"')
+        self.assertNotContains(response, 'value="admin"')
+        choices = list(response.context['form'].fields['role'].choices)
+        self.assertEqual(
+            [value for value, _label in choices],
+            [User.Role.BUYER, User.Role.FARMER],
+        )
+
+    def test_public_registration_rejects_admin_role(self):
+        response = self.client.post(
+            reverse('accounts:register'),
+            {
+                'role': 'admin',
+                'first_name': 'Public',
+                'username': 'public_admin_attempt',
+                'email': 'attempt@test.com',
+                'phone': '9876500000',
+                'location': 'Delhi',
+                'state': 'Delhi',
+                'password1': 'StrongPass123!',
+                'password2': 'StrongPass123!',
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIn('role', response.context['form'].errors)
+        self.assertFalse(User.objects.filter(username='public_admin_attempt').exists())
+
+    def test_buyer_and_farmer_can_register_and_log_in(self):
+        registrations = [
+            ('buyer', 'buyer_public', 'buyer_public@test.com', 'buyer_dashboard'),
+            ('farmer', 'farmer_public', 'farmer_public@test.com', 'farmer_dashboard'),
+        ]
+        for role, username, email, dashboard in registrations:
+            with self.subTest(role=role):
+                registration_response = self.client.post(
+                    reverse('accounts:register'),
+                    {
+                        'role': role,
+                        'first_name': 'Public',
+                        'username': username,
+                        'email': email,
+                        'phone': '9876500000',
+                        'location': 'Pune',
+                        'state': 'Maharashtra',
+                        'password1': 'StrongPass123!',
+                        'password2': 'StrongPass123!',
+                    },
+                    follow=True,
+                )
+                self.assertEqual(registration_response.status_code, 200)
+                self.assertEqual(
+                    registration_response.redirect_chain[-1][0],
+                    reverse(f'marketplace:{dashboard}'),
+                )
+                user = User.objects.get(username=username)
+                self.assertEqual(user.role, role)
+                self.client.logout()
+
+                login_response = self.client.post(
+                    reverse('accounts:login'),
+                    {'username': username, 'password': 'StrongPass123!'},
+                    follow=True,
+                )
+                self.assertEqual(login_response.status_code, 200)
+                self.assertEqual(
+                    login_response.redirect_chain[-1][0],
+                    reverse(f'marketplace:{dashboard}'),
+                )
+                self.client.logout()
 
     def test_buyer_register_order_flow_reflects_in_admin_and_farmer(self):
         # 1. Buyer registers -> auto-logs in -> goes to buyer dashboard
@@ -344,8 +423,7 @@ class KisanConnectFlowTests(TestCase):
             with self.subTest(url=url):
                 self.assertEqual(self.client.get(url).status_code, 200)
 
-    def test_register_as_admin_and_listing_approval_flow(self):
-        # Register a new admin directly
+    def test_public_admin_registration_is_rejected_and_admin_can_approve_listing(self):
         reg_admin = self.client.post(
             reverse('accounts:register'),
             {
@@ -361,12 +439,9 @@ class KisanConnectFlowTests(TestCase):
                 'password1': 'StrongPass123!',
                 'password2': 'StrongPass123!',
             },
-            follow=True,
         )
         self.assertEqual(reg_admin.status_code, 200)
-        meera = User.objects.get(username='admin_meera')
-        self.assertEqual(meera.role, User.Role.ADMIN)
-        self.assertTrue(meera.is_platform_admin)
+        self.assertFalse(User.objects.filter(username='admin_meera').exists())
 
         # Create unapproved farmer listing and verify Admin approve toggles state & button
         pending_item = ProduceListing.objects.create(
@@ -380,6 +455,12 @@ class KisanConnectFlowTests(TestCase):
             min_order_quantity=Decimal('5.00'),
             is_approved=False,
         )
+        self.client.force_login(self.farmer)
+        self.assertEqual(
+            self.client.get(reverse('marketplace:admin_dashboard')).status_code,
+            403,
+        )
+        self.client.force_login(self.admin)
         list_page = self.client.get(reverse('marketplace:admin_listings'))
         self.assertContains(list_page, 'Pending Approval')
         self.assertContains(list_page, '✓ Approve')
@@ -394,5 +475,112 @@ class KisanConnectFlowTests(TestCase):
         self.assertTrue(pending_item.is_approved)
         self.assertContains(approve_res, 'is now APPROVED')
         self.assertNotContains(approve_res, '>✓ Approve</button>')
+
+
+class AdminProvisioningCommandTests(TestCase):
+    @patch('accounts.management.commands.provision_admin.verify_atlas_database')
+    def test_check_reports_without_creating_or_modifying_admins(self, verify_database):
+        verify_database.return_value = 'test_database'
+        original_admin = User.objects.create_superuser(
+            username='ExistingAdmin',
+            email='existing-admin@test.com',
+            password='ExistingPassword!83',
+        )
+
+        with patch.dict(
+            os.environ,
+            {
+                'ADMIN_USERNAME': 'NewAdmin',
+                'ADMIN_PASSWORD': 'NewPassword!84',
+            },
+        ):
+            output = StringIO()
+            call_command('provision_admin', '--check', stdout=output)
+
+        self.assertIn('Existing Admin accounts:', output.getvalue())
+        self.assertIn('ExistingAdmin', output.getvalue())
+        self.assertFalse(User.objects.filter(username='NewAdmin').exists())
+        original_admin.refresh_from_db()
+        self.assertTrue(original_admin.check_password('ExistingPassword!83'))
+
+    @override_settings(
+        MONGODB_URI='mongodb://127.0.0.1:27017/',
+        MONGODB_DATABASE='test_database',
+    )
+    @patch('accounts.management.commands.provision_admin.connection.ensure_connection')
+    def test_provisioning_refuses_non_atlas_before_connecting(self, ensure_connection):
+        with self.assertRaisesMessage(CommandError, 'Refusing to provision outside MongoDB Atlas'):
+            call_command('provision_admin', '--check')
+
+        ensure_connection.assert_not_called()
+
+    @patch('accounts.management.commands.provision_admin.verify_atlas_database')
+    def test_provision_is_idempotent_and_admin_login_redirects(self, verify_database):
+        verify_database.return_value = 'test_database'
+        password = 'ProvisionedAdminPass!83'
+        with patch.dict(
+            os.environ,
+            {'ADMIN_USERNAME': 'Admin', 'ADMIN_PASSWORD': password},
+        ):
+            output = StringIO()
+            call_command('provision_admin', stdout=output)
+            admin = User.objects.get(username='Admin')
+            self.assertTrue(admin.is_superuser)
+            self.assertTrue(admin.is_staff)
+            self.assertEqual(admin.role, User.Role.ADMIN)
+            self.assertTrue(admin.check_password(password))
+            self.assertNotIn(password, output.getvalue())
+
+            response = self.client.post(
+                reverse('accounts:login'),
+                {'username': 'Admin', 'password': password},
+            )
+            self.assertRedirects(response, reverse('marketplace:admin_dashboard'))
+
+            call_command('provision_admin', stdout=StringIO())
+            self.assertEqual(User.objects.filter(username='Admin').count(), 1)
+
+            with patch.dict(
+                os.environ,
+                {'ADMIN_PASSWORD': 'A different password!84'},
+            ):
+                with self.assertRaisesMessage(
+                    CommandError,
+                    'Existing Admin password differs from ADMIN_PASSWORD',
+                ):
+                    call_command('provision_admin', stdout=StringIO())
+            self.assertEqual(User.objects.filter(username='Admin').count(), 1)
+            admin.refresh_from_db()
+            self.assertTrue(admin.check_password(password))
+            self.assertFalse(admin.check_password('A different password!84'))
+
+    @patch('accounts.management.commands.provision_admin.verify_atlas_database')
+    def test_existing_admin_password_is_not_reset(self, verify_database):
+        verify_database.return_value = 'test_database'
+        admin = User.objects.create_superuser(
+            username='Admin',
+            email='admin@test.com',
+            password='ExistingAdminPass!83',
+        )
+
+        with patch.dict(
+            os.environ,
+            {
+                'ADMIN_USERNAME': 'Admin',
+                'ADMIN_PASSWORD': 'ReplacementPass!84',
+            },
+        ):
+            output = StringIO()
+            with self.assertRaisesMessage(
+                CommandError,
+                'Existing Admin password differs from ADMIN_PASSWORD',
+            ):
+                call_command('provision_admin', stdout=output)
+
+        admin.refresh_from_db()
+        self.assertTrue(admin.check_password('ExistingAdminPass!83'))
+        self.assertFalse(admin.check_password('ReplacementPass!84'))
+        self.assertIn('configured password does not match', output.getvalue())
+        self.assertNotIn('ReplacementPass!84', output.getvalue())
 
 
