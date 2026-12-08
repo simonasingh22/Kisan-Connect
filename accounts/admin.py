@@ -10,7 +10,7 @@ class UserAdmin(BaseUserAdmin):
     search_fields = ('username', 'email', 'first_name', 'last_name', 'organization_name', 'phone')
     fieldsets = BaseUserAdmin.fieldsets + (
         (
-            'Kisan Connect Profile',
+            'KrishiConnect Profile',
             {
                 'fields': ('role', 'phone', 'location', 'state', 'organization_name', 'is_verified', 'bio'),
             },
@@ -18,7 +18,7 @@ class UserAdmin(BaseUserAdmin):
     )
     add_fieldsets = BaseUserAdmin.add_fieldsets + (
         (
-            'Kisan Connect Role',
+            'KrishiConnect Role',
             {
                 'fields': ('role', 'email', 'phone', 'location', 'state', 'organization_name'),
             },

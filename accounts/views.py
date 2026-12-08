@@ -43,7 +43,7 @@ def register_view(request):
             login(request, user)
             messages.success(
                 request,
-                f'Welcome to Kisan Connect, {user.display_name}! Your {user.get_role_display()} account is ready.',
+                f'Welcome to KrishiConnect, {user.display_name}! Your {user.get_role_display()} account is ready.',
             )
             return redirect('marketplace:dashboard_redirect')
     else:
@@ -113,10 +113,10 @@ def password_reset_request_view(request):
                 )
                 reset_url = request.build_absolute_uri(reset_path)
                 send_mail(
-                    subject='Kisan Connect — Password Reset Request',
+                    subject='KrishiConnect — Password Reset Request',
                     message=(
                         f'Hello {user.display_name},\n\n'
-                        f'Use the link below to reset your Kisan Connect password:\n{reset_url}\n\n'
+                        f'Use the link below to reset your KrishiConnect password:\n{reset_url}\n\n'
                         f'If you did not request this, ignore this email.'
                     ),
                     from_email=None,

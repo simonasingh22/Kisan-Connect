@@ -124,7 +124,7 @@ class ComplaintCreateForm(StyledFormMixin, forms.ModelForm):
         self.fields['subject'].widget.attrs['placeholder'] = 'Brief summary of your issue'
         self.fields['description'].widget.attrs.update({
             'rows': 3,
-            'placeholder': 'Share clear details so the Kisan Connect Admin team can resolve this quickly...',
+            'placeholder': 'Share clear details so the KrishiConnect Admin team can resolve this quickly...',
         })
 
 

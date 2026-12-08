@@ -1,11 +1,11 @@
 {% extends 'base.html' %}
-{% block title %}{% if mode == 'edit' %}Edit Listing{% else %}Add Produce Listing{% endif %} — Kisan Connect{% endblock %}
+{% block title %}{% if mode == 'edit' %}Edit Listing{% else %}Add Produce Listing{% endif %} — KrishiConnect{% endblock %}
 
 {% block content %}
 <div class="kc-page-header">
   <div>
     <h1>{% if mode == 'edit' %}Edit Produce Listing{% else %}Publish New Produce Listing{% endif %}</h1>
-    <p>List fresh agricultural produce directly for buyers in the Kisan Connect marketplace</p>
+    <p>List fresh agricultural produce directly for buyers in the KrishiConnect marketplace</p>
   </div>
   <a href="{% url 'marketplace:farmer_dashboard' %}" class="kc-btn kc-btn-outline">← Back to Farmer Dashboard</a>
 </div>
